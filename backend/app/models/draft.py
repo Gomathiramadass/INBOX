@@ -33,10 +33,14 @@ class Draft(db.Model):
     placeholders: Mapped[str | None] = mapped_column(Text, nullable=True)
     warnings: Mapped[str | None] = mapped_column(Text, nullable=True)
     assumptions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Prompt 5: final user-edited text and edit distance vs generated draft.
+    final_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    edit_distance: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     message = relationship("Message", back_populates="drafts")
     user = relationship("User", back_populates="drafts")
     pending_send: Mapped["PendingSend"] = relationship(back_populates="draft", uselist=False, cascade="all, delete-orphan")
+    edits: Mapped[list["DraftEdit"]] = relationship(back_populates="draft", cascade="all, delete-orphan")
 
     def to_dict(self) -> dict:
         return {
@@ -50,6 +54,8 @@ class Draft(db.Model):
             "placeholders": self.placeholders,
             "warnings": self.warnings,
             "assumptions": self.assumptions,
+            "final_text": self.final_text,
+            "edit_distance": self.edit_distance,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 

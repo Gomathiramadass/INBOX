@@ -11,7 +11,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy import select, func, or_
 
 from ..extensions import db, limiter
-from ..models import Message, Thread, Account, Feedback, Draft
+from ..models import Message, Thread, Account, Feedback, Draft, Label
 from ..schemas.mail import (
     MessageResponse, MailListResponse, ReclassifyRequest,
     ArchiveResponse, UndoRequest, SnoozeRequest
@@ -176,6 +176,20 @@ def reclassify(message_id: str):
     msg.category = data.category
     db.session.add(msg)
 
+    # Prompt 5: record correction for learned rules + sender stats
+    from app.services.triage import record_triage_correction
+    record_triage_correction(
+        user_id,
+        message_id,
+        data.category,
+        msg.from_email,
+        msg.thread.subject if msg.thread else None,
+    )
+
+    # Update sender stats: reclassified
+    from app.services.sender_stats import update_sender_stats
+    update_sender_stats(user_id, msg.from_email, reclassified=True)
+
     feedback = Feedback(
         user_id=user_id,
         target_type="message",
@@ -205,6 +219,11 @@ def archive(message_id: str):
 
     msg.archived = True
     db.session.add(msg)
+
+    # Prompt 5: track archive without reading for sender stats
+    from app.services.sender_stats import update_sender_stats
+    update_sender_stats(user_id, msg.from_email, archived_without_reading=True)
+
     db.session.commit()
 
     undo_token = str(uuid.uuid4())
@@ -328,6 +347,115 @@ def mail_stream():
         mimetype="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+# ── Label (training) endpoints ──────────────────────────────────────────
+
+@bp.post("/labels")
+@jwt_required()
+def create_label():
+    """Create a training label for a message (Settings -> Train)."""
+    user_id = get_jwt_identity()
+    try:
+        data = request.get_json(force=True) or {}
+        message_id = data.get("message_id")
+        lane = data.get("lane")
+        source = data.get("source", "train")
+    except Exception:
+        return _err("invalid_request", "Invalid request body.", 400)
+
+    if not message_id or lane is None:
+        return _err("invalid_request", "message_id and lane are required.", 400)
+
+    msg = _user_query(user_id).filter(Message.id == message_id).first()
+    if not msg:
+        return _err("not_found", "Message not found.", 404)
+
+    # Update message category
+    msg.category = lane
+    msg.source = source
+    db.session.add(msg)
+
+    # Record as label + correction for learned rules
+    from app.services.triage import record_triage_correction
+    record_triage_correction(
+        user_id, message_id, lane, msg.from_email,
+        msg.thread.subject if msg.thread else None,
+    )
+    # Update sender stats (reclassified)
+    from app.services.sender_stats import update_sender_stats
+    update_sender_stats(user_id, msg.from_email, reclassified=True)
+
+    db.session.commit()
+
+    log_action(user_id, "label", f"message {message_id}: labeled as lane {lane}")
+
+    return jsonify(
+        {"message": "Label saved.", "label_id": message_id, "lane": lane}
+    ), 200
+
+
+@bp.get("/labels")
+@jwt_required()
+def list_labels():
+    """Get all training labels for the current user."""
+    user_id = get_jwt_identity()
+    labels = (
+        db.session.query(Label)
+        .filter_by(user_id=user_id)
+        .order_by(Label.created_at.desc())
+        .all()
+    )
+    return jsonify({
+        "labels": [
+            {
+                "id": l.id,
+                "message_id": l.message_id,
+                "lane": l.lane,
+                "source": l.source,
+                "created_at": l.created_at.isoformat() if l.created_at else None,
+            }
+            for l in labels
+        ],
+        "count": len(labels),
+    }), 200
+
+
+@bp.get("/labels/train")
+@jwt_required()
+def get_train_message():
+    """Get an unlabeled message for training (Settings -> Train)."""
+    user_id = get_jwt_identity()
+    # Find a message that doesn't have a label yet
+    labeled_ids = (
+        db.session.query(Label.message_id)
+        .filter_by(user_id=user_id)
+        .all()
+    )
+    labeled_id_set = {row[0] for row in labeled_ids}
+
+    msg = (
+        _user_query(user_id)
+        .filter(Message.id.notin_(labeled_id_set) if labeled_id_set else True)
+        .filter(Message.archived.is_(False))
+        .order_by(Message.received_at.desc())
+        .first()
+    )
+
+    if not msg:
+        return jsonify({"message": None, "label_count": len(labeled_id_set)}), 200
+
+    return jsonify({
+        "message": {
+            "id": msg.id,
+            "from_name": msg.from_name,
+            "from_email": msg.from_email,
+            "subject": msg.thread.subject if msg.thread else "",
+            "snippet": msg.snippet,
+            "category": msg.category,
+        },
+        "label_count": len(labeled_id_set),
+    }), 200
 
 
 __all__ = ["bp", "_sse_publish"]

@@ -3,6 +3,11 @@
 Rules are ordered; the first matching rule decides the lane and returns
 ``(category, confidence, source="rule", extra)``. Extra is a dict of
 additional fields (sender_type, needs_reply, reason, key_facts).
+
+Prompt 5 additions:
+- Learned rules from user corrections (checked before all other rules)
+- Sender importance from SenderStats (important senders never below lane 1)
+- needs_review flag when uncertainty is high
 """
 from __future__ import annotations
 
@@ -46,7 +51,6 @@ def _vip_senders(user_profile: dict | None) -> set[str]:
     kp = user_profile.get("knowledge_profile")
     if isinstance(kp, str):
         import json
-
         try:
             kp = json.loads(kp)
         except Exception:
@@ -63,7 +67,6 @@ def _never_urgent(user_profile: dict | None) -> set[str]:
     kp = user_profile.get("knowledge_profile")
     if isinstance(kp, str):
         import json
-
         try:
             kp = json.loads(kp)
         except Exception:
@@ -78,7 +81,7 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
     """Return a triage result dict if a deterministic rule matches, else None.
 
     Result keys: category, confidence, source, sender_type, needs_reply,
-    reason, key_facts.
+    reason, key_facts, needs_review (optional).
     """
     text = _text(msg)
     domain = _sender_domain(msg)
@@ -94,11 +97,41 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
     vips = _vip_senders(user_profile)
     never_urgent = _never_urgent(user_profile)
 
+    sender_importance = float(msg.get("sender_importance") or 0.0)
+    learned_rule = msg.get("learned_rule")  # LearnedRule object or None
+
+    # --- Rule 0: learned rule from user corrections (highest priority) ---
+    if learned_rule is not None and learned_rule.confirmed:
+        return {
+            "category": int(learned_rule.lane),
+            "confidence": 0.95,
+            "source": "rule",
+            "sender_type": "person",
+            "needs_reply": int(learned_rule.lane) == 1,
+            "reason": f"learned rule: {learned_rule.reason or 'user correction'}",
+            "key_facts": [],
+            "needs_review": False,
+        }
+
     # --- Rule 1: automated or bulk ---
     if list_unsubscribe or precedence_bulk:
         is_promo = any(kw in text for kw in PROMO_KEYWORDS)
         category = 4 if is_promo else 3
-        sender_type = "marketing" if is_promo else "marketing"
+        sender_type = "marketing"
+        # Important sender overrides bulk -> needs_reply at minimum
+        if sender_importance >= 0.5 and category in (3, 4):
+            category = 1
+            sender_type = "person"
+            return {
+                "category": category,
+                "confidence": 0.85,
+                "source": "rule",
+                "sender_type": sender_type,
+                "needs_reply": True,
+                "reason": "bulk mail from important sender",
+                "key_facts": [],
+                "needs_review": False,
+            }
         return {
             "category": category,
             "confidence": 0.9,
@@ -107,9 +140,10 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
             "needs_reply": False,
             "reason": "bulk or marketing mail",
             "key_facts": [],
+            "needs_review": False,
         }
 
-    # Transactional automated mail -> FYI (lane 2).
+    # --- Rule 2: transactional automated mail -> FYI (lane 2) ---
     if auto_submitted or _is_noreply(msg):
         is_transactional = any(kw in text for kw in TRANSACTIONAL_KEYWORDS)
         if is_transactional:
@@ -121,8 +155,8 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
                 "needs_reply": False,
                 "reason": "transactional notification",
                 "key_facts": [],
+                "needs_review": False,
             }
-        # Non-transactional automated: still FYI unless clearly a question.
         return {
             "category": 2,
             "confidence": 0.8,
@@ -131,12 +165,8 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
             "needs_reply": False,
             "reason": "automated system mail",
             "key_facts": [],
+            "needs_review": False,
         }
-
-    # --- Rule 2: VIP senders never below lane 1 ---
-    if domain in vips or any(v in domain for v in vips):
-        # VIP still needs content check for urgent vs needs_reply.
-        pass  # fall through, but lane never below 1 applied at the end.
 
     # --- Rule 3: calendar invite ---
     if has_calendar_invite:
@@ -152,6 +182,7 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
             "needs_reply": True,
             "reason": "calendar invite needs RSVP",
             "key_facts": [],
+            "needs_review": False,
         }
 
     # --- Rule 4: urgent keywords with action need ---
@@ -161,7 +192,6 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
         "payment of", "update your card", "account takeover",
     ]
     if any(kw in text for kw in urgent_kw):
-        # Only urgent if user must ACT (not pure promotion/mass mail).
         if not (list_unsubscribe or precedence_bulk):
             category = 0
             if never_urgent and domain in never_urgent:
@@ -174,6 +204,7 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
                 "needs_reply": bool("?" in text or "can you" in text or "could you" in text),
                 "reason": "deadline or action needed",
                 "key_facts": [],
+                "needs_review": False,
             }
 
     # --- Rule 5: direct question / request from a person ---
@@ -185,6 +216,9 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
         category = 1
         if never_urgent and domain in never_urgent:
             category = 1
+        # Important sender: never below lane 1
+        if sender_importance >= 0.5:
+            category = max(category, 1)
         return {
             "category": category,
             "confidence": 0.75,
@@ -193,10 +227,23 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
             "needs_reply": True,
             "reason": "direct question to you",
             "key_facts": [],
+            "needs_review": False,
         }
 
     # --- Rule 6: CC only, no question -> FYI ---
     if not user_in_to and not any(kw in text for kw in needs_reply_kw):
+        # Important sender: never below lane 1 even if CC only
+        if sender_importance >= 0.5:
+            return {
+                "category": 1,
+                "confidence": 0.75,
+                "source": "rule",
+                "sender_type": "person",
+                "needs_reply": True,
+                "reason": "important sender CC'd",
+                "key_facts": [],
+                "needs_review": False,
+            }
         return {
             "category": 2,
             "confidence": 0.7,
@@ -205,12 +252,15 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
             "needs_reply": False,
             "reason": "cc only, no question",
             "key_facts": [],
+            "needs_review": False,
         }
 
     # --- Rule 7: user sent last, no answer -> FYI unless deadline near ---
     if user_sent_last and not user_replied_before:
         if any(kw in text for kw in urgent_kw):
             category = 0 if not (never_urgent and domain in never_urgent) else 1
+            if sender_importance >= 0.5:
+                category = max(category, 1)
             return {
                 "category": category,
                 "confidence": 0.7,
@@ -219,6 +269,7 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
                 "needs_reply": False,
                 "reason": "you wrote last, deadline near",
                 "key_facts": [],
+                "needs_review": False,
             }
         return {
             "category": 2,
@@ -228,6 +279,7 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
             "needs_reply": False,
             "reason": "you wrote last, no answer yet",
             "key_facts": [],
+            "needs_review": False,
         }
 
     return None

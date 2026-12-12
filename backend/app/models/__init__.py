@@ -6,6 +6,7 @@ from .task import Task, Reminder
 from .calendar import SlotProposal, CalendarEvent
 from .audit import ActivityLog, Feedback, log_action
 from .ai import AiTriageCache
+from .accuracy import SenderStats, LearnedRule, Label, CorrectedMail, VoiceProfile, DraftEdit
 
 __all__ = [
     "User", "Settings",
@@ -15,4 +16,5 @@ __all__ = [
     "SlotProposal", "CalendarEvent",
     "ActivityLog", "Feedback", "log_action",
     "AiTriageCache",
+    "SenderStats", "LearnedRule", "Label", "CorrectedMail", "VoiceProfile", "DraftEdit",
 ]

@@ -30,6 +30,11 @@ class User(db.Model):
     tasks: Mapped[list["Task"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     activity_logs: Mapped[list["ActivityLog"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     feedback: Mapped[list["Feedback"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    sender_stats: Mapped[list["SenderStats"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    learned_rules: Mapped[list["LearnedRule"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    labels: Mapped[list["Label"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    corrected_mails: Mapped[list["CorrectedMail"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    voice_profile: Mapped["VoiceProfile"] = relationship(back_populates="user", cascade="all, delete-orphan", uselist=False)
 
     def to_dict(self) -> dict:
         return {

@@ -116,6 +116,7 @@ class Message(db.Model):
     user = relationship("User", back_populates="messages")
     drafts: Mapped[list["Draft"]] = relationship(back_populates="message", cascade="all, delete-orphan")
     tasks: Mapped[list["Task"]] = relationship(back_populates="message", cascade="all, delete-orphan")
+    labels: Mapped[list["Label"]] = relationship(back_populates="message", cascade="all, delete-orphan")
 
     def to_dict(self) -> dict:
         return {
