@@ -92,8 +92,12 @@ def callback_google():
         return redirect(f"{frontend}?google_error={error}")
     expected = CONNECT_STATES.pop(user_id, None)
     if not state or state != expected:
-        log_action(user_id, "oauth_state_mismatch", f"google: expected={expected}, got={state}")
-        # Continue anyway — tokens from Google are still valid
+        log_action(
+            user_id,
+            "oauth_state_mismatch",
+            f"google: expected={expected}, got={state}",
+        )
+        return _err("invalid_state", "OAuth state mismatch. Please reconnect.", 400)
     if not code:
         return _err("invalid_request", "Missing authorization code.", 400)
 
@@ -101,8 +105,13 @@ def callback_google():
         token = exchange_code(code, state)
         profile = userinfo(token["access_token"])
     except Exception as exc:  # never leak tokens or secrets
-        log_action(user_id, "oauth_callback_failed", f"google: {type(exc).__name__}")
-        return _err("oauth_failed", "Could not complete Google sign-in.", 400)
+        log_action(
+            user_id,
+            "oauth_callback_failed",
+            f"google: {type(exc).__name__}: {str(exc)}",
+        )
+        print(f"OAUTH ERROR: {exc}")  # Print to console for debugging
+        return _err("oauth_failed", f"Could not complete Google sign-in: {str(exc)[:100]}", 400)
 
     email = profile.get("email") or ""
 

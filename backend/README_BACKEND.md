@@ -46,7 +46,7 @@ Copy `.env.example` to `.env` and edit values. `.env` is git-ignored.
 |---|---|---|
 | `SECRET_KEY` / `JWT_SECRET_KEY` | dev values | Sign cookies; change for real use |
 | `DATABASE_URL` | `sqlite:///inboxpilot.db` | SQLite file (lives in `instance/`) |
-| `FRONTEND_ORIGIN` | `http://localhost:5500` | CORS origin |
+| `FRONTEND_ORIGIN` | `http://localhost:5000` | CORS origin / post-OAuth redirect |
 | `AI_PROVIDER` | `mock` | `mock`, `ollama`, `anthropic`, `gemini` |
 | `CALENDAR_PROVIDER` | `mock` | `mock` only; no Google/Microsoft network calls |
 | `DEMO_MODE` | `false` | Set to `true` to enable `flask seed-demo` and the sign-in shortcut |

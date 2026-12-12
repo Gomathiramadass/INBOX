@@ -340,7 +340,7 @@ FLASK_ENV=development
 SECRET_KEY=change-me
 JWT_SECRET_KEY=change-me-too
 DATABASE_URL=sqlite:///inboxpilot.db
-FRONTEND_ORIGIN=http://localhost:5500
+FRONTEND_ORIGIN=http://localhost:5000
 
 AI_PROVIDER=mock                 # mock | ollama | anthropic
 OLLAMA_URL=http://localhost:11434

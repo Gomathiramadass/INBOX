@@ -41,10 +41,16 @@ def _flow(
 
 
 def authorization_url(state: str) -> str:
-    """Return the Google consent URL for the given CSRF state."""
-    session = _flow(scope=READONLY_SCOPE, state=state)
+    """Return the Google consent URL for the given CSRF state.
+
+    ``state`` must be passed to ``create_authorization_url`` explicitly:
+    otherwise Authlib generates its own random state, and the value stored in
+    CONNECT_STATES would never match the one Google sends back.
+    """
+    session = _flow(scope=READONLY_SCOPE)
     uri, _ = session.create_authorization_url(
         GOOGLE_AUTH_URI,
+        state=state,
         access_type="offline",
         prompt="consent",
         include_granted_scopes="true",

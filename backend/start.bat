@@ -4,6 +4,13 @@
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
+:: Stop a stale server on port 5000 first. Otherwise a second copy can keep
+:: serving old values from .env (for example an outdated Google client secret).
+for /f "tokens=5" %%P in ('netstat -ano ^| findstr /r /c:":5000 " ^| findstr /i "LISTENING"') do (
+    echo Stopping previous InboxPilot server ^(PID %%P^)...
+    taskkill /PID %%P /T /F >nul 2>&1
+)
+
 call :find_python
 if not defined PYTHON (
     echo ERROR: Python 3.11+ was not found.

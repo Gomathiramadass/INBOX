@@ -5,6 +5,8 @@ The block_network fixture guarantees no request leaves localhost.
 """
 from __future__ import annotations
 
+from urllib.parse import parse_qs, urlparse
+
 from argon2 import PasswordHasher
 from sqlalchemy import select
 
@@ -156,6 +158,9 @@ def test_connect_google_returns_consent_url(app, client, monkeypatch):
     assert "client-id" in data["auth_url"]
     assert "gmail.readonly" in data["auth_url"]
     assert data["state"]
+    # The state we store must be the same one Google will echo back.
+    query = parse_qs(urlparse(data["auth_url"]).query)
+    assert query["state"] == [data["state"]]
 
 
 def test_callback_state_mismatch_is_rejected(app, client):

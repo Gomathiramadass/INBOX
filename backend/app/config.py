@@ -19,7 +19,7 @@ class Config:
     SECRET_KEY = _get("SECRET_KEY", "dev-secret-key-change-me")
     JWT_SECRET_KEY = _get("JWT_SECRET_KEY", "dev-jwt-secret-change-me")
     DATABASE_URL = _get("DATABASE_URL", "sqlite:///inboxpilot.db")
-    FRONTEND_ORIGIN = _get("FRONTEND_ORIGIN", "http://localhost:5500")
+    FRONTEND_ORIGIN = _get("FRONTEND_ORIGIN", "http://localhost:5000")
 
     AI_PROVIDER = _get("AI_PROVIDER", "mock")
     CALENDAR_PROVIDER = _get("CALENDAR_PROVIDER", "mock")
