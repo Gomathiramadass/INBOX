@@ -1261,10 +1261,22 @@ function authRequired() {
   if (existing) existing.remove();
   const o = document.createElement("div");
   o.className = "lgo";
-  o.innerHTML = `<form class="lg glass" method="post" action="javascript:void(0)" novalidate role="dialog" aria-modal="true" aria-labelledby="lgt"><h3 id="lgt">Sign in to your flight deck</h3><p class="lead" style="margin:6px 0 0;font-size:.95rem">Your session is cookie-only. Nothing is stored on this page.</p><div class="er" role="alert"></div><label>Email<input name="e" type="email" autocomplete="email" placeholder="sam@studio.com"></label><label>Password<input name="p" type="password" autocomplete="current-password" placeholder="6 or more characters"></label><label>Name (first time)<input name="n" autocomplete="name" placeholder="Sam Rivera"></label><button class="b1" type="submit">Sign in / Create account</button><button class="b2" type="button" data-demo hidden>Use demo account</button><button class="b2" type="button" data-sso="Google">Continue with Google</button><button class="b2" type="button" data-sso="Microsoft">Continue with Microsoft</button><p class="mo" style="color:var(--faint);margin-top:12px">Demo data keeps working while the API is offline.</p></form>`;
+  o.innerHTML = `<form class="lg glass" method="post" action="javascript:void(0)" novalidate role="dialog" aria-modal="true" aria-labelledby="lgt"><h3 id="lgt">Sign in to your flight deck</h3><p class="lead" style="margin:6px 0 0;font-size:.95rem">Your session is cookie-only. Nothing is stored on this page.</p><div class="er" role="alert"></div><label>Email<input name="e" type="email" autocomplete="email" placeholder="sam@studio.com"></label><label>Password<input name="p" type="password" autocomplete="current-password" placeholder="6 or more characters"></label><label data-reg hidden>Name (first time)<input name="n" autocomplete="name" placeholder="Sam Rivera"></label><button class="b1" type="submit">Sign in</button><button class="b2" type="button" data-toggle-reg>New here? Create an account</button><button class="b2" type="button" data-demo hidden>Use demo account</button><button class="b2" type="button" data-sso="Google">Continue with Google</button><button class="b2" type="button" data-sso="Microsoft">Continue with Microsoft</button><p class="mo" style="color:var(--faint);margin-top:12px">Demo data keeps working while the API is offline.</p></form>`;
   document.body.appendChild(o);
   const f = o.querySelector("form"), er = o.querySelector(".er");
   const demoBtn = f.querySelector("[data-demo]");
+  const modeBtn = f.querySelector("[data-toggle-reg]");
+  const nameField = f.querySelector("[data-reg]");
+  const submitBtn = f.querySelector(".b1");
+  let registerMode = false;
+  const setMode = reg => {
+    registerMode = reg;
+    nameField.hidden = !reg;
+    modeBtn.textContent = reg ? "Already have an account? Sign in" : "New here? Create an account";
+    submitBtn.textContent = reg ? "Create account" : "Sign in";
+    er.textContent = "";
+  };
+  modeBtn.addEventListener("click", () => setMode(!registerMode));
   if (DEMO_LOGIN) {
     demoBtn.hidden = false;
     demoBtn.addEventListener("click", () => {
@@ -1280,17 +1292,18 @@ function authRequired() {
     const em = f.e.value.trim(), pw = f.p.value.trim(), nm = f.n.value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { er.textContent = "Enter a valid email, like sam@studio.com."; f.e.focus(); return; }
     if (pw.length < 6) { er.textContent = "Password needs at least 6 characters."; f.p.focus(); return; }
+    if (registerMode && !nm) { er.textContent = "Enter your name to create an account."; f.n.focus(); return; }
     submitted = true;
     f.querySelector(".b1").disabled = true;
-    f.querySelector(".b1").innerHTML = '<span class="sp"></span> Signing in';
+    f.querySelector(".b1").innerHTML = registerMode ? '<span class="sp"></span> Creating account' : '<span class="sp"></span> Signing in';
     try {
-      await loginFlow(em, pw, nm, !!nm);   // name filled = create account, empty = sign in
+      await loginFlow(em, pw, nm, registerMode);
       o.remove();
       fly(0, 0, currentUser().name, mount);
     } catch (e) {
       submitted = false;
       f.querySelector(".b1").disabled = false;
-      f.querySelector(".b1").innerHTML = "Sign in / Create account";
+      f.querySelector(".b1").textContent = registerMode ? "Create account" : "Sign in";
       er.textContent = e.message || "Could not sign in.";
     }
   });
