@@ -182,6 +182,48 @@ def seed_demo():
     click.echo("Demo password is in .env (DEMO_PASSWORD).")
 
 
+@click.command("seed-test-users")
+@click.option(
+    "--password",
+    default="password123",
+    help="Password to set for all test users",
+)
+@with_appcontext
+def seed_test_users(password: str):
+    """Create multiple test users with seeded demo emails.
+
+    Creates three test users (alice, bob, charlie) each with the six demo
+    emails seeded. Useful for testing multi-user isolation. Passwords are
+    set to the value of --password (default: password123).
+    """
+    from argon2 import PasswordHasher
+
+    ph = PasswordHasher()
+
+    test_users = [
+        ("alice@test.inboxpilot.demo", "Alice"),
+        ("bob@test.inboxpilot.demo", "Bob"),
+        ("charlie@test.inboxpilot.demo", "Charlie"),
+    ]
+
+    for email, name in test_users:
+        user = seed_database(email, include_followup=True)
+        user.password_hash = ph.hash(password)
+
+        settings = db.session.get(Settings, user.id)
+        if settings is None:
+            settings = Settings(user_id=user.id)
+            db.session.add(settings)
+        settings.access_level = "read_draft_send"
+
+        db.session.add(user)
+        db.session.commit()
+
+        click.echo(
+            f"Test user ready: {email} (id={user.id}, password='{password}')"
+        )
+
+
 def seed_database(email: str = "demo@example.com", include_followup: bool = False) -> User:
     """Seed demo emails for a user. Callable directly from tests or CLI.
 
