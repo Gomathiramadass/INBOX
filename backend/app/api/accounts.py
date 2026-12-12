@@ -42,7 +42,7 @@ from ..schemas.accounts import (
 )
 from ..services.audit import log_action
 from app.services.encryption import decrypt_token, encrypt_token
-from app.services.oauth import authorization_url, exchange_code, revoke, userinfo
+from app.services.oauth import authorization_url, exchange_code, gmail_profile, revoke
 from app.jobs.sync import SYNC_JOBS, sync_account_job
 
 bp = Blueprint("accounts", __name__)
@@ -103,7 +103,7 @@ def callback_google():
 
     try:
         token = exchange_code(code, state)
-        profile = userinfo(token["access_token"])
+        profile = gmail_profile(token["access_token"])
     except Exception as exc:  # never leak tokens or secrets
         log_action(
             user_id,
@@ -113,7 +113,7 @@ def callback_google():
         print(f"OAUTH ERROR: {exc}")  # Print to console for debugging
         return _err("oauth_failed", f"Could not complete Google sign-in: {str(exc)[:100]}", 400)
 
-    email = profile.get("email") or ""
+    email = profile.get("emailAddress") or ""
 
     account = (
         db.session.query(Account)

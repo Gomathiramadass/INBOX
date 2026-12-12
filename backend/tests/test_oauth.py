@@ -1,6 +1,6 @@
 """Step 5 tests: Gmail OAuth, multi-account switching, sync, real-send gating.
 
-No real network: Google's token exchange, userinfo and Gmail API are mocked.
+No real network: Google's token exchange and Gmail profile/API are mocked.
 The block_network fixture guarantees no request leaves localhost.
 """
 from __future__ import annotations
@@ -203,8 +203,8 @@ def test_callback_stores_encrypted_tokens_and_creates_account(app, client, monke
     )
     monkeypatch.setattr(
         accounts_mod,
-        "userinfo",
-        lambda access_token: {"email": ALICE_GMAIL, "name": "Alice"},
+        "gmail_profile",
+        lambda access_token: {"emailAddress": ALICE_GMAIL},
     )
 
     resp = client.get(

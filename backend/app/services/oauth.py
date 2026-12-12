@@ -11,7 +11,7 @@ from flask import current_app
 GOOGLE_AUTH_URI = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE_URI = "https://oauth2.googleapis.com/revoke"
-GOOGLE_USERINFO_URI = "https://www.googleapis.com/oauth2/v2/userinfo"
+GMAIL_PROFILE_URI = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
 
 READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
@@ -69,10 +69,15 @@ def exchange_code(code: str, state: str | None = None) -> dict:
     return dict(token)
 
 
-def userinfo(access_token: str) -> dict:
-    """Fetch the authenticated user's profile from Google."""
+def gmail_profile(access_token: str) -> dict:
+    """Fetch the Gmail profile (emailAddress) for a ``gmail.readonly`` token.
+
+    Gmail's profile endpoint is used instead of the OpenID ``userinfo``
+    endpoint because it works with the single ``gmail.readonly`` scope we
+    request — no extra ``openid``/``email`` permissions are needed.
+    """
     session = OAuth2Session(token={"access_token": access_token})
-    resp = session.get(GOOGLE_USERINFO_URI)
+    resp = session.get(GMAIL_PROFILE_URI)
     resp.raise_for_status()
     return resp.json()
 
