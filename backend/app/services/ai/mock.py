@@ -20,10 +20,24 @@ NEWSLETTER_KEYWORDS = [
 ]
 FYI_KEYWORDS = [
     "receipt", "notification", "payout", "initiated",
+    "purchase verification", "verification", "sign-in", "sign in", "new sign-in",
+    "account recovered", "security", "changes to", "terms of service",
 ]
 LOW_KEYWORDS = [
     "poll", "lunch",
 ]
+
+# Automated/system senders (no human to reply to) always go to FYI unless urgent.
+SYSTEM_SENDERS = [
+    "no-reply@", "noreply@", "no_reply@",
+    "accounts.google.com", "googleplay-noreply@",
+    "mailer@", "noreply-no-reply@",
+]
+
+
+def _is_system_sender(msg: dict) -> bool:
+    sender = f"{msg.get('from_name','')} {msg.get('from_email','')}".lower()
+    return any(s in sender for s in SYSTEM_SENDERS)
 
 
 class MockProvider(AIProvider):
@@ -33,7 +47,7 @@ class MockProvider(AIProvider):
         text = f"{msg.get('subject','')} {msg.get('snippet','')} {msg.get('body','')}".lower()
         asks: list[str] = []
 
-        # 1. Urgent — highest priority
+        # 1. Urgent — highest priority (even system emails with urgent keywords stay urgent)
         for kw in URGENT_KEYWORDS:
             if kw in text:
                 return self._result(0, 0.9, msg, asks, text)
@@ -43,7 +57,9 @@ class MockProvider(AIProvider):
             if kw in text:
                 return self._result(3, 0.85, msg, asks, text)
 
-        # 3. FYI
+        # 3. FYI — system/notification emails and FYI keywords
+        if _is_system_sender(msg):
+            return self._result(2, 0.85, msg, asks, text)
         for kw in FYI_KEYWORDS:
             if kw in text:
                 return self._result(2, 0.8, msg, asks, text)

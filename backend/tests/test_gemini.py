@@ -135,6 +135,79 @@ def test_retry_can_recover_valid_json(monkeypatch):
     assert result["confidence"] == 0.8
 
 
+def test_mock_triage_system_email_is_fyi_not_needs_reply():
+    from app.services.ai.mock import MockProvider
+
+    provider = MockProvider()
+    msgs = [
+        {
+            "subject": "Upcoming changes to Google Play purchase verification",
+            "from_name": "Google Play",
+            "from_email": "googleplay-noreply@google.com",
+            "snippet": "Hello, In the coming weeks, we're making changes that will affect purchase verification settings.",
+        },
+        {
+            "subject": "A new sign-in on Windows proworkingpurpose@gmail.com",
+            "from_name": "Google",
+            "from_email": "no-reply@accounts.google.com",
+            "snippet": "We noticed a new sign-in to your Google Account on a Windows device.",
+        },
+        {
+            "subject": "Account recovered successfully proworkingpurpose@gmail.com",
+            "from_name": "Google",
+            "from_email": "no-reply@google.com",
+            "snippet": "Welcome back to your account.",
+        },
+    ]
+    for m in msgs:
+        result = provider.triage(m)
+        assert result["category"] == 2, f"Expected FYI for {m['from_email']}, got {result['category']}: {m['subject']}"
+
+
+def test_mock_triage_urgent_keywords():
+    from app.services.ai.mock import MockProvider
+
+    provider = MockProvider()
+    cases = [
+        ("Maya needs the signed renewal by Friday", "renewal", 0),
+        ("Q3 contract renewal - signed copy needed", "signed", 0),
+        ("Urgent: deadline is today", "deadline", 0),
+        ("Overdue payment - action required", "overdue", 0),
+    ]
+    for text, kw, expected in cases:
+        result = provider.triage({"subject": text, "from_name": "X", "from_email": "x@y.com", "snippet": ""})
+        assert result["category"] == expected, f"Expected urgent({expected}) for '{text}', got {result['category']}"
+
+
+def test_mock_triage_newsletter_and_low():
+    from app.services.ai.mock import MockProvider
+
+    provider = MockProvider()
+    assert provider.triage({
+        "subject": "Ten launches you missed", "from_name": "Product Weekly",
+        "from_email": "newsletter@productweekly.com", "snippet": "Newsletter digest.",
+    })["category"] == 3
+    assert provider.triage({
+        "subject": "Friday lunch poll", "from_name": "Office Admin",
+        "from_email": "admin@office.com", "snippet": "Tacos, ramen or salad?",
+    })["category"] == 4
+
+
+def test_mock_triage_needs_reply_and_default():
+    from app.services.ai.mock import MockProvider
+
+    provider = MockProvider()
+    # Question → needs reply
+    assert provider.triage({
+        "subject": "Can you reply to this?", "from_name": "Praveen",
+        "from_email": "praveen@example.com", "snippet": "Can you reply to this?",
+    })["category"] == 1
+    # Nothing matches → default needs_reply (never low)
+    assert provider.triage({
+        "subject": "Hello there", "from_name": "X", "from_email": "x@y.com", "snippet": "just saying hi",
+    })["category"] == 1
+
+
 def test_extract_tasks_parses_list_and_clamps(monkeypatch):
     monkeypatch.setattr(
         "app.services.ai.gemini.requests.post",
