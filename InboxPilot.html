@@ -762,7 +762,7 @@ function viewLoad(v) {
   if (v === "insights") loadInsights();
   if (v === "settings") { loadSettings(); loadActivity(); loadAccounts(); }
   if (v === "tasks") loadTasks();
-  if (v === "onboard") { loadAccounts(); V.onboardP(); }
+  if (v === "onboard") { loadAccounts().then(() => V.onboardP()); }
 }
 
 let ES = null;
@@ -1070,9 +1070,13 @@ if(S.ob===2)b=`<h2 class="vt">Syncing recent mail</h2><div class="mo" id="sy" st
 if(S.ob===3)b=`<h2 class="vt">Approve your first draft</h2><div class="gt" id="og" data-s="ready" style="max-width:560px"><div class="dh"><b>Draft reply · in your tone</b></div><div class="dx" style="min-height:100px">Hi Maya,\n\nThanks for the nudge. I'll send the signed copy by Thursday.\n\nBest,\n${escp(currentUser().name)}</div><div class="dfo"><div class="mo">Sends to: Maya Ortiz</div><div class="dbt"><button class="b1" data-ob="fin">Send ▸</button></div></div></div>`;
 return `<p class="mo" style="color:var(--cir)">${p}  Step ${S.ob+1} of 4: ${OBT[S.ob]}</p>${b}<div style="display:flex;gap:8px;margin-top:26px">${S.ob>0?'<button class="b2" data-ob="back">Back</button>':''}${S.ob<3?`<button class="${S.ob===3?'b2':'b2'}" data-ob="next" ${S.ob===2&&S.sync<100?'disabled':''}>Continue</button>`:''}</div>`};
 V.onboardP=()=>{
-  if(S.v!=='onboard'){clearInterval(ST.iv);return}
+  if(!ST.iv){ST.iv=setInterval(()=>{V.onboardP_tick();},200);}
+  V.onboardP_tick();
+};
+V.onboardP_tick=()=>{
+  if(S.v!=='onboard'){clearInterval(ST.iv);ST.iv=0;return}
   if(S.ob===2){
-    // On first entry, trigger a real sync of the connected Gmail account
+    // Trigger real sync on first entry
     if(!S.syncStarted && S.accs && S.accs.length){
       const g = S.accs.find(a=>a.is_google && a.status==='connected');
       if(g){
@@ -1088,7 +1092,7 @@ V.onboardP=()=>{
     if(S.syncJob && S.syncJob!=='none'){
       api('/api/v1/jobs/'+S.syncJob).then(r=>{
         if(r&&r.state==='completed'){
-          clearInterval(ST.iv);
+          clearInterval(ST.iv);ST.iv=0;
           S.sync=100;
           const acct=S.accs.find(a=>a.is_google);
           const n=acct?acct.message_count:0;
@@ -1097,7 +1101,7 @@ V.onboardP=()=>{
           $('#sc').textContent=n+' messages synced · '+urg+' urgent';
           const b=$('[data-ob=next]');b&&(b.disabled=false);
         } else if(r&&r.state==='failed'){
-          clearInterval(ST.iv);
+          clearInterval(ST.iv);ST.iv=0;
           S.sync=100;
           $('#sy').textContent='▰▰▰▰▰ 100%';
           $('#sc').textContent='Sync finished';
@@ -1110,18 +1114,19 @@ V.onboardP=()=>{
           $('#sc').textContent='Syncing '+pct+'%...';
         }
       }).catch(()=>{
-        clearInterval(ST.iv);
+        clearInterval(ST.iv);ST.iv=0;
         S.sync=100;
         const b=$('[data-ob=next]');b&&(b.disabled=false);
       });
     } else if(S.syncJob==='none'){
+      clearInterval(ST.iv);ST.iv=0;
       S.sync=100;
       $('#sy').textContent='▰▰▰▰▰ 100%';
       $('#sc').textContent='No Gmail account connected';
       const b=$('[data-ob=next]');b&&(b.disabled=false);
     }
   } else {
-    clearInterval(ST.iv);
+    clearInterval(ST.iv);ST.iv=0;
   }
 };
 /* palette + shortcuts */

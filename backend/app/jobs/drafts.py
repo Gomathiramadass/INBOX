@@ -48,7 +48,8 @@ def generate_draft(app, draft_id: str, style: str = "default") -> None:
         }
         context = {
             "user_name": draft.user.name if draft.user else "",
-            "asks": [],
+            "asks": message.asks or [],
+            "deadline": message.deadline,
         }
 
         try:

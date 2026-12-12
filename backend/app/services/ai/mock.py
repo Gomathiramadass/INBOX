@@ -98,15 +98,30 @@ class MockProvider(AIProvider):
         user_name = str(context.get("user_name") or "").strip()
         subject_ref = f' about "{subject}"' if subject else ""
 
+        asks = context.get("asks") or []
+        deadline = context.get("deadline")
+        deadline_ref = f" by {deadline}" if deadline else ""
+
         openings = {
             "default": f"Hi {to},\n\n",
             "short": f"Hi {to},\n\n",
             "formal": f"Dear {to},\n\n",
         }
         bodies = {
-            "default": f"Thanks for your email{subject_ref}. I'll get back to you soon.",
-            "short": f"Got your email{subject_ref}. Replying shortly.",
-            "formal": f"Thank you for your email{subject_ref}. I'll respond shortly.",
+            "default": (
+                f"Thanks for your email{subject_ref}."
+                + (f" I'll get back to you soon{deadline_ref}." if deadline else " I'll get back to you soon.")
+                + (f"\n\nRegarding: {', '.join(asks[:2])}" if asks else "")
+            ),
+            "short": (
+                f"Got your email{subject_ref}. Replying shortly{deadline_ref}."
+                + (f"\n\nQuick answers: {', '.join(asks[:2])}" if asks else "")
+            ),
+            "formal": (
+                f"Thank you for your email{subject_ref}."
+                + (f" I will respond shortly{deadline_ref}." if deadline else " I will respond shortly.")
+                + (f"\n\nIn response to: {', '.join(asks[:2])}" if asks else "")
+            ),
         }
         closes = {
             "default": "Thanks,",
