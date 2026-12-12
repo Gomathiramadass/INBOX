@@ -904,6 +904,9 @@ async function draft(e,v=0){
       const draft=(d&&d.draft)||d||{};
       const st=draft.status||'proposed';
       if(st!=='generating'&&st!=='queued'){
+        e.d.placeholders=draft.placeholders||[];
+        e.d.warnings=draft.warnings||[];
+        e.d.assumptions=draft.assumptions||[];
         typeOut(e,draft.body||'');
         return;
       }
@@ -923,6 +926,7 @@ function demoSend(e){if(!e.d||e.d.st!=='ready'||e.d.stream)return;touch($('#gt')
 async function send(e){
   if(!e||!e.d||e.d.st!=='ready'||e.d.stream)return;
   if(DEMO||!e.draftId)return demoSend(e);
+  if(e.d.placeholders&&e.d.placeholders.length){toast('Fill in the highlighted [brackets] before sending.',0,3500);return}
   const btn=$('[data-a="send"]');
   if(btn)btn.disabled=true;
   try{
