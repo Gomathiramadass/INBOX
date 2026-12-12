@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 class SettingsResponse(BaseModel):
     user_id: str
+    user_name: str = ""
     access_level: str
     learn_style: bool
     track_replies: bool
@@ -16,6 +17,7 @@ class SettingsResponse(BaseModel):
 
 
 class SettingsPatchRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
     access_level: str | None = Field(default=None, pattern="^(read_only|read_draft|read_draft_send)$")
     learn_style: bool | None = None
     track_replies: bool | None = None

@@ -149,13 +149,20 @@ def test_settings_get_and_patch(client):
     resp = client.get("/api/v1/settings")
     assert resp.status_code == 200, resp.get_json()
     assert resp.get_json()["access_level"] == "read_draft"
+    assert resp.get_json()["user_name"] == "Alice"
 
     # PATCH settings
     resp = client.patch(
         "/api/v1/settings",
-        json={"access_level": "read_draft_send", "reduce_motion": True},
+        json={"access_level": "read_draft_send", "reduce_motion": True, "name": "Kothaa"},
     )
     assert resp.status_code == 200, resp.get_json()
     body = resp.get_json()
     assert body["access_level"] == "read_draft_send"
     assert body["reduce_motion"] is True
+    assert body["user_name"] == "Kothaa"
+
+    # The name change persists and rejects blanks.
+    assert client.get("/api/v1/settings").get_json()["user_name"] == "Kothaa"
+    resp = client.patch("/api/v1/settings", json={"name": "   "})
+    assert resp.status_code == 400, resp.get_json()

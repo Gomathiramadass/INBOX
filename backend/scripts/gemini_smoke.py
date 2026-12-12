@@ -132,7 +132,7 @@ def main() -> int:
                 "snippet": message_payload["snippet"],
             },
             "default",
-            {"user_name": "Sam", "asks": triage.get("asks", [])},
+            {"user_name": "Test User", "asks": triage.get("asks", [])},
         )
         print(
             f"draft        {_label(provider):8} {_ms(start):5} ms  "

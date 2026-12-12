@@ -371,7 +371,7 @@ def _seed_followup(user: User, now: datetime) -> None:
         body=(
             f"Hi {message.from_name},\n\n"
             "Just checking in on this. Let me know if you need anything from me.\n\n"
-            "Thanks,\nSam"
+            f"Thanks,\n{user.name}"
         ),
         status="sent",
         created_at=sent_at,

@@ -125,6 +125,9 @@ def test_create_draft_returns_202_and_polls_to_proposed(app, client):
     assert draft["status"] == "proposed"
     assert draft["body"]
     assert "Hi" in draft["body"]
+    # The sign-off comes from the signed-in user, never a hardcoded persona.
+    assert "Sam" not in draft["body"]
+    assert draft["body"].rstrip().endswith("alice_drafts")
     assert draft["message_id"] == message_id
 
     # GET /mail/<id> surfaces the current draft id.
@@ -226,6 +229,17 @@ def test_send_job_does_not_fire_before_deadline(app, client):
     assert _outbox_rows(app) == []
     with app.app_context():
         assert db.session.get(Draft, draft_id).status == "queued"
+
+
+def test_fallback_body_signs_with_user_name():
+    from types import SimpleNamespace
+
+    from app.jobs.drafts import _fallback_body
+
+    body = _fallback_body(SimpleNamespace(from_name="Maya Ortiz"), "Kothaa")
+    assert "Hi Maya," in body
+    assert body.rstrip().endswith("Best,\nKothaa")
+    assert "Sam" not in body
 
 
 def test_undo_after_deadline_fails_then_job_sends(app, client):

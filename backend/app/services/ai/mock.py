@@ -79,19 +79,26 @@ class MockProvider(AIProvider):
     def draft(self, thread: dict, style: str, context: dict) -> str:
         to = thread.get("from_name", "there")
         subject = thread.get("subject", "")
+        user_name = str(context.get("user_name") or "").strip()
         openings = {
             "default": f"Hi {to},\n\n",
             "short": f"Hi {to},\n\n",
             "formal": f"Dear {to},\n\n",
         }
-        closings = {
-            "default": "\n\nThanks,\nSam",
-            "short": "\n\nSam",
-            "formal": "\n\nKind regards,\nSam",
+        closes = {
+            "default": "Thanks,",
+            "short": "",
+            "formal": "Kind regards,",
         }
         body = openings.get(style, openings["default"])
-        body += f"Thanks for your email about \"{subject}\". I'll get back to you shortly.\n\n"
-        body += closings.get(style, closings["default"])
+        body += f"Thanks for your email about \"{subject}\". I'll get back to you shortly."
+        close = closes.get(style, closes["default"])
+        if close:
+            body += f"\n\n{close}"
+            if user_name:
+                body += f"\n{user_name}"
+        elif user_name:
+            body += f"\n\n{user_name}"
         return body
 
     def extract_tasks(self, msg: dict) -> list[dict]:

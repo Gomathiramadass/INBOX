@@ -20,9 +20,14 @@ def _plain_text(body: str) -> str:
     return text.strip()
 
 
-def _fallback_body(message: Message | None) -> str:
+def _fallback_body(message: Message | None, user_name: str = "") -> str:
     name = message.from_name.split(" ")[0] if message and message.from_name else "there"
-    return f"Hi {name},\n\nThanks for your note. I'll get back to you shortly.\n\nBest,\nSam"
+    signature = f"\n{user_name.strip()}" if user_name and user_name.strip() else ""
+    return (
+        f"Hi {name},\n\n"
+        "Thanks for your note. I'll get back to you shortly.\n\n"
+        f"Best,{signature}"
+    )
 
 
 def generate_draft(app, draft_id: str, style: str = "default") -> None:
@@ -49,9 +54,9 @@ def generate_draft(app, draft_id: str, style: str = "default") -> None:
         try:
             body = _plain_text(get_provider().draft(thread_ctx, style, context))
             if not body:
-                body = _fallback_body(message)
+                body = _fallback_body(message, context["user_name"])
         except Exception as exc:  # provider failure must not break the queue
-            body = _fallback_body(message)
+            body = _fallback_body(message, context["user_name"])
             log_action(
                 draft.user_id,
                 "draft_error",

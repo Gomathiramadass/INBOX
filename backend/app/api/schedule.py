@@ -84,7 +84,7 @@ def _account_for(user_id: str) -> Account:
     return account
 
 
-def _options_body(message: Message, proposals: list[SlotProposal]) -> str:
+def _options_body(message: Message, proposals: list[SlotProposal], user_name: str = "") -> str:
     name = message.from_name or "there"
     lines = [f"Hi {name},", "", "Here are a few times that work for me:"]
     for proposal in proposals:
@@ -96,7 +96,9 @@ def _options_body(message: Message, proposals: list[SlotProposal]) -> str:
             f"- {start.strftime('%a %d %b, %H:%M')}\u2013{end.strftime('%H:%M')} "
             f"({proposal.tz})"
         )
-    lines += ["", "Let me know which works best.", "", "Sam"]
+    lines += ["", "Let me know which works best.", "", "Thanks,"]
+    if user_name and user_name.strip():
+        lines.append(user_name.strip())
     return "\n".join(lines)
 
 
@@ -186,11 +188,12 @@ def send_options(slot_id: str):
         .all()
     )
 
+    user = db.session.get(User, user_id)
     draft = Draft(
         message_id=message.id,
         user_id=user_id,
         account_id=message.account_id,
-        body=_options_body(message, proposals),
+        body=_options_body(message, proposals, user.name if user else ""),
         status="proposed",
         version=1,
     )

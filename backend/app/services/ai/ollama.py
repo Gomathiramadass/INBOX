@@ -64,7 +64,8 @@ class OllamaProvider(AIProvider):
     def draft(self, thread: dict, style: str, context: dict) -> str:
         system = (
             "You write a short email reply in the user's tone. "
-            "Use only facts from the thread. Plain text only. No send or calendar calls."
+            "Use only facts from the thread. Plain text only. No send or calendar calls. "
+            "Sign off with the user's name from Context when present; never invent a different name."
         )
         user = (
             f"Thread subject: {thread.get('subject','')}\n"

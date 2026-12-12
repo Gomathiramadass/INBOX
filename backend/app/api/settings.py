@@ -47,7 +47,12 @@ def get_settings():
     settings = db.session.get(Settings, user_id)
     if not settings:
         return _err("not_found", "Settings not found.", 404)
-    return jsonify(SettingsResponse.model_validate(settings, from_attributes=True).model_dump()), 200
+    user = db.session.get(User, user_id)
+    data = SettingsResponse.model_validate(
+        settings, from_attributes=True
+    ).model_dump()
+    data["user_name"] = user.name if user else ""
+    return jsonify(data), 200
 
 
 @bp.patch("/settings")
@@ -64,6 +69,17 @@ def patch_settings():
         return _err("invalid_request", str(exc) or "Invalid request body.", 400)
 
     changed = []
+    if data.name is not None:
+        name = data.name.strip()
+        if not name:
+            return _err("invalid_name", "Name cannot be empty.", 400)
+        user = db.session.get(User, user_id)
+        if user is None:
+            return _err("not_found", "User not found.", 404)
+        user.name = name
+        db.session.add(user)
+        changed.append("name")
+
     for field in ("access_level", "learn_style", "track_replies", "retention", "reduce_motion"):
         value = getattr(data, field, None)
         if value is not None:
@@ -79,7 +95,12 @@ def patch_settings():
         f"updated: {', '.join(changed)}",
     )
 
-    return jsonify(SettingsResponse.model_validate(settings, from_attributes=True).model_dump()), 200
+    user = db.session.get(User, user_id)
+    data = SettingsResponse.model_validate(
+        settings, from_attributes=True
+    ).model_dump()
+    data["user_name"] = user.name if user else ""
+    return jsonify(data), 200
 
 
 def _export_payload(user_id: str) -> dict:

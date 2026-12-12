@@ -155,9 +155,36 @@ def test_draft_falls_back_when_call_fails(monkeypatch):
         lambda *a, **k: _Resp(status_code=500, payload={}),
     )
     thread = {"subject": "Hello", "from_name": "Maya", "from_email": "m@x.com"}
-    body = GeminiProvider("key").draft(thread, "formal", {})
+    body = GeminiProvider("key").draft(thread, "formal", {"user_name": "Kothaa"})
     assert body.startswith("Dear Maya,")
     assert "Hello" in body
+    assert body.rstrip().endswith("Kothaa")
+    assert "Sam" not in body
+
+
+def test_mock_draft_uses_user_name_for_every_style():
+    from app.services.ai.mock import MockProvider
+
+    provider = MockProvider()
+    thread = {"subject": "Hello", "from_name": "Maya"}
+    default = provider.draft(thread, "default", {"user_name": "Kothaa"})
+    short = provider.draft(thread, "short", {"user_name": "Kothaa"})
+    formal = provider.draft(thread, "formal", {"user_name": "Kothaa"})
+
+    assert default.rstrip().endswith("Thanks,\nKothaa")
+    assert short.rstrip().endswith("Kothaa")
+    assert formal.rstrip().endswith("Kind regards,\nKothaa")
+    assert all("Sam" not in body for body in (default, short, formal))
+
+
+def test_mock_draft_without_name_does_not_invent_one():
+    from app.services.ai.mock import MockProvider
+
+    body = MockProvider().draft(
+        {"subject": "Hello", "from_name": "Maya"}, "default", {}
+    )
+    assert body.rstrip().endswith("Thanks,")
+    assert "Sam" not in body
 
 
 def test_factory_selects_gemini(monkeypatch):
