@@ -247,6 +247,43 @@ Change the level with `PATCH /settings {"access_level": "read_draft_send"}`.
 
 ---
 
+## Prompt 5: Triage accuracy and draft quality
+
+### Triage accuracy layers (cheapest first)
+
+1. **Rules** — deterministic rules (headers, OTP/receipt patterns, noreply, calendar invites) classify without an AI call.
+2. **Sender stats** — `SenderStats` tracks messages received, replies, archives without reading, and reclassifications per sender. Derives `sender_importance` (0–1). A sender the user replies to quickly is never classified below lane 1.
+3. **Learned rules** — when the user reclassifies a mail, `(sender or domain, subject_pattern) → lane` is stored. After 2 consistent corrections, the rule is confirmed and applied before AI.
+4. **Similar-corrections few-shot** — the 3 most similar corrected mails (TF-IDF keyword overlap on subject + sender domain) are injected into the triage prompt.
+5. **Needs review** — `needs_review` is set when confidence < 0.6, top lanes are close, or rules and AI disagree. Needs-review mails show in lane 1 with a "Check lane" badge; they are never placed in lanes 3 or 4.
+6. **Second opinion** — if lane is 3 or 4 and the mail is from a real person with a question, deadline, or money amount, a verifier prompt asks whether action is needed within 48 hours. On yes, promotes to lane 1. Respects the daily Gemini budget; if budget is exhausted, promotes to lane 1 instead.
+7. **Asymmetric costs** — tuned for urgent recall (missing an urgent mail is worse than a false alarm).
+
+### Training and evaluation
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/labels` | `{message_id, lane, source}` — record a training label |
+| GET | `/labels` | List all labels for the current user |
+| GET | `/labels/train` | Get an unlabeled message for training (Settings → Train) |
+| GET | `/accuracy` | Accuracy metrics from user corrections: per-lane precision/recall, urgent recall, confident-mail accuracy, needs_review % |
+
+- **Training screen**: Settings → Train shows one mail at a time with lane buttons 0-4 (keyboard shortcuts 0-4) and Skip.
+- **Accuracy dashboard**: Insights → Accuracy shows accuracy, urgent recall, confident-mail accuracy, needs_review %, per-lane metrics, confusion matrix, and recent labels.
+
+### Seed corpus and eval
+
+- `scripts/make_eval_corpus.py` — generates 62 realistic India-context mails across all lanes with gold labels.
+- `scripts/eval_triage.py` — per-lane precision/recall, confusion matrix, urgent recall, confident-mail accuracy, needs_review %, error listing, and comparison with the previous run. Caps live model calls and uses the `AiTriageCache`.
+
+### Draft quality (Prompt 5.C)
+
+- **Voice profile**: Settings → Voice profile lets you set role, signature, tone, timezone, VIP senders, never-urgent, facts, and reply snippets. Stored in `Settings.knowledge_profile`.
+- **Draft guards**: placeholders (`[bracket]` tokens) block send until filled; banned phrases are flagged and stripped; unverified facts (money/dates not in thread/profile/slots) warn; length checks regenerate overly long drafts.
+- **Send blocked on placeholders**: `POST /drafts/<id>/send` returns `409` with `placeholders_remaining` while any `[bracket]` token remains in the draft body.
+
+---
+
 ## curl walkthrough
 
 PowerShell users: `curl` is an alias for `Invoke-WebRequest`; use `curl.exe` or
