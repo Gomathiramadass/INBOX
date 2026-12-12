@@ -762,6 +762,7 @@ function viewLoad(v) {
   if (v === "insights") loadInsights();
   if (v === "settings") { loadSettings(); loadActivity(); loadAccounts(); }
   if (v === "tasks") loadTasks();
+  if (v === "onboard") { loadAccounts(); V.onboardP(); }
 }
 
 let ES = null;
@@ -1068,7 +1069,61 @@ if(S.ob===1)b=`<h2 class="vt">Pick your access level</h2><div class="rg">${[['Re
 if(S.ob===2)b=`<h2 class="vt">Syncing recent mail</h2><div class="mo" id="sy" style="margin:20px 0;font-size:16px">▱▱▱▱▱ 0%</div><div class="mo" id="sc" style="color:var(--dim)">0 messages sorted</div>`;
 if(S.ob===3)b=`<h2 class="vt">Approve your first draft</h2><div class="gt" id="og" data-s="ready" style="max-width:560px"><div class="dh"><b>Draft reply · in your tone</b></div><div class="dx" style="min-height:100px">Hi Maya,\n\nThanks for the nudge. I'll send the signed copy by Thursday.\n\nBest,\n${escp(currentUser().name)}</div><div class="dfo"><div class="mo">Sends to: Maya Ortiz</div><div class="dbt"><button class="b1" data-ob="fin">Send ▸</button></div></div></div>`;
 return `<p class="mo" style="color:var(--cir)">${p}  Step ${S.ob+1} of 4: ${OBT[S.ob]}</p>${b}<div style="display:flex;gap:8px;margin-top:26px">${S.ob>0?'<button class="b2" data-ob="back">Back</button>':''}${S.ob<3?`<button class="${S.ob===3?'b2':'b2'}" data-ob="next" ${S.ob===2&&S.sync<100?'disabled':''}>Continue</button>`:''}</div>`};
-V.onboardP=()=>{if(S.ob===2&&S.sync<100){clearInterval(ST.iv);S.sync=0;ST.iv=setInterval(()=>{S.sync=Math.min(100,S.sync+(RM()?100:4));const n=Math.round(S.sync/20),sy=$('#sy');if(!sy||S.v!=='onboard'||S.ob!==2){clearInterval(ST.iv);return}sy.textContent='▰'.repeat(n)+'▱'.repeat(5-n)+' '+S.sync+'%';$('#sc').textContent=Math.round(S.sync*1.42)+' messages sorted · 3 urgent';if(S.sync>=100){clearInterval(ST.iv);const b=$('[data-ob=next]');b&&(b.disabled=false)}},80)}}
+V.onboardP=()=>{
+  if(S.v!=='onboard'){clearInterval(ST.iv);return}
+  if(S.ob===2){
+    // On first entry, trigger a real sync of the connected Gmail account
+    if(!S.syncStarted && S.accs && S.accs.length){
+      const g = S.accs.find(a=>a.is_google && a.status==='connected');
+      if(g){
+        S.syncStarted=1;
+        api('/api/v1/accounts/'+g.id+'/sync',{method:'POST'}).then(r=>{
+          if(r&&r.job_id)S.syncJob=r.job_id;
+        }).catch(()=>{S.syncJob='failed';});
+      } else {
+        S.syncJob='none';
+      }
+    }
+    // Poll the real sync job for progress
+    if(S.syncJob && S.syncJob!=='none'){
+      api('/api/v1/jobs/'+S.syncJob).then(r=>{
+        if(r&&r.state==='completed'){
+          clearInterval(ST.iv);
+          S.sync=100;
+          const acct=S.accs.find(a=>a.is_google);
+          const n=acct?acct.message_count:0;
+          const urg=CN[0]||0;
+          $('#sy').textContent='▰▰▰▰▰ 100%';
+          $('#sc').textContent=n+' messages synced · '+urg+' urgent';
+          const b=$('[data-ob=next]');b&&(b.disabled=false);
+        } else if(r&&r.state==='failed'){
+          clearInterval(ST.iv);
+          S.sync=100;
+          $('#sy').textContent='▰▰▰▰▰ 100%';
+          $('#sc').textContent='Sync finished';
+          const b=$('[data-ob=next]');b&&(b.disabled=false);
+        } else {
+          const pct=r?r.percent:0;
+          S.sync=pct;
+          const n=Math.round(pct/20);
+          $('#sy').textContent='▰'.repeat(n)+'▱'.repeat(5-n)+' '+pct+'%';
+          $('#sc').textContent='Syncing '+pct+'%...';
+        }
+      }).catch(()=>{
+        clearInterval(ST.iv);
+        S.sync=100;
+        const b=$('[data-ob=next]');b&&(b.disabled=false);
+      });
+    } else if(S.syncJob==='none'){
+      S.sync=100;
+      $('#sy').textContent='▰▰▰▰▰ 100%';
+      $('#sc').textContent='No Gmail account connected';
+      const b=$('[data-ob=next]');b&&(b.disabled=false);
+    }
+  } else {
+    clearInterval(ST.iv);
+  }
+};
 /* palette + shortcuts */
 const go=v=>{S.v=v;draw();mclose();viewLoad(v);$('#app').scrollIntoView({behavior:RM()?'auto':'smooth'})};
 const CMD=[['Reply to Maya','R',()=>{S.v='inbox';S.f=-1;S.sel=0;draw();draft(E[0])}],['Snooze until Monday','H',snz],['Suggest meeting times','S',()=>go('sched')],['Go to Tasks','',()=>go('tasks')],['Go to Digest','',()=>go('digest')],['Go to Insights','',()=>go('insights')],['Go to Settings','',()=>go('settings')],['Connect Gmail','',()=>go('onboard')],['Switch theme','',()=>th()],['Show all shortcuts','?',()=>keys()]];
