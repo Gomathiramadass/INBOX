@@ -1,0 +1,6 @@
+{
+  "accuracy": 0.45161290322580644,
+  "urgent_recall": 0.714,
+  "confident_accuracy": 0.6190476190476191,
+  "needs_review_pct": 0.3225806451612903
+}

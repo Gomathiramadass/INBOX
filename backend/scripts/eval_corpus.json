@@ -1,0 +1,923 @@
+{
+  "count": 62,
+  "corpus": [
+    {
+      "id": "eval-0057",
+      "subject": "Server access chennai office",
+      "from_name": "IT Support",
+      "from_email": "it@chennaioffice.com",
+      "snippet": "Server access illa sir, please check and fix.",
+      "body": "Server access illa sir. Please check and fix as soon as possible. Team is waiting.",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "tanglish",
+        "it",
+        "needs_reply"
+      ]
+    },
+    {
+      "id": "eval-0022",
+      "subject": "Can we move Thursday's meeting?",
+      "from_name": "Dev Patel",
+      "from_email": "dev@company.com",
+      "snippet": "Can we move Thursday's launch review to Friday? Something came up.",
+      "body": "Hi, Can we move Thursday's launch review to Friday morning? Something urgent came up. Let me know if that works.",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "meeting",
+        "reschedule"
+      ]
+    },
+    {
+      "id": "eval-0020",
+      "subject": "Are you free for a call tomorrow?",
+      "from_name": "Priya Nair",
+      "from_email": "priya@designstudio.com",
+      "snippet": "Are you free for a quick call tomorrow to discuss the website redesign?",
+      "body": "Hi, Are you free for a quick call tomorrow afternoon to discuss the website redesign? Let me know what time works for you.",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "meeting",
+        "question"
+      ]
+    },
+    {
+      "id": "eval-0017",
+      "subject": "Please confirm your attendance",
+      "from_name": "Event Coordinator",
+      "from_email": "events@conference.in",
+      "snippet": "Please confirm your attendance for the annual tech summit by EOD.",
+      "body": "Dear Delegate, Please confirm your attendance for the Annual Tech Summit 2024 by end of day today so we can finalize arrangements.",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "event",
+        "confirmation"
+      ]
+    },
+    {
+      "id": "eval-0019",
+      "subject": "Can you review the Q3 deck?",
+      "from_name": "Rahul Sharma",
+      "from_email": "rahul@startup.in",
+      "snippet": "Can you review the Q3 pitch deck and send feedback by tomorrow?",
+      "body": "Hi, Can you review the Q3 pitch deck I shared yesterday and send your feedback by tomorrow? Thanks, Rahul",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "colleague",
+        "review",
+        "question"
+      ]
+    },
+    {
+      "id": "eval-0012",
+      "subject": "Flight cancelled - rebook now",
+      "from_name": "IndiGo Airlines",
+      "from_email": "support@goindigo.in",
+      "snippet": "Your 6E 6541 flight from Delhi to Mumbai on Dec 15 has been cancelled. Please rebook.",
+      "body": "Your IndiGo flight 6E 6541 (DEL-BOM) on Dec 15 has been cancelled due to weather. Please rebook at your earliest convenience.",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "travel",
+        "cancelled",
+        "urgent"
+      ]
+    },
+    {
+      "id": "eval-0032",
+      "subject": "Account recovered successfully",
+      "from_name": "Google",
+      "from_email": "no-reply@accounts.google.com",
+      "snippet": "Welcome back to your account. Your Google Account has been recovered.",
+      "body": "Welcome back! Your Google Account has been successfully recovered. If you didn't request this, contact support immediately.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "google",
+        "recovery",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0034",
+      "subject": "Weekly team sync notes",
+      "from_name": "Office Manager",
+      "from_email": "office@company.com",
+      "snippet": "Here are the notes from this week's team sync meeting.",
+      "body": "Hi team, Here are the notes from this week's team sync. Please review and let us know if anything was missed.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "meeting",
+        "notes",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0061",
+      "subject": "FYI: Release moved to Monday",
+      "from_name": "Project Manager",
+      "from_email": "pm@company.com",
+      "snippet": "FYI - the release has been moved to Monday. No action needed from you.",
+      "body": "FYI - The product release has been moved from Friday to Monday. No action needed from your side.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "cc-only",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0062",
+      "subject": "Forwarded: Client feedback on proposal",
+      "from_name": "Account Manager",
+      "from_email": "am@agency.com",
+      "snippet": "Forwarding client feedback on our proposal - for your information.",
+      "body": "Forwarding the client feedback on our proposal. They seem happy with the approach. For your information.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "forwarded",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0021",
+      "subject": "Invoice 4021 question - is total before tax?",
+      "from_name": "Lena Fischer",
+      "from_email": "lena@vendor.com",
+      "snippet": "Lena asks whether invoice 4021 is shown before tax or including GST.",
+      "body": "Hi, Regarding invoice 4021 - is the total amount shown before tax or including GST? Need clarification for our accounting.",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "vendor",
+        "invoice",
+        "question"
+      ]
+    },
+    {
+      "id": "eval-0010",
+      "subject": "Server down - production incident",
+      "from_name": "DevOps Team",
+      "from_email": "devops@company.com",
+      "snippet": "Production server is down. All hands needed to restore service.",
+      "body": "CRITICAL: Production server is down since 2:30 AM. All hands needed. Join the war room immediately.",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "incident",
+        "production",
+        "urgent"
+      ]
+    },
+    {
+      "id": "eval-0024",
+      "subject": "Feedback needed on proposal",
+      "from_name": "Sarah Johnson",
+      "from_email": "sarah@consulting.co",
+      "snippet": "Could you share your thoughts on the proposal I sent last week?",
+      "body": "Hi, Could you share your thoughts on the proposal I sent last week? I'd appreciate your feedback before we send it to the client.",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "proposal",
+        "feedback"
+      ]
+    },
+    {
+      "id": "eval-0051",
+      "subject": "Lunch poll: Tacos, ramen or salad?",
+      "from_name": "Office Admin",
+      "from_email": "admin@office.com",
+      "snippet": "Friday lunch poll - what are we ordering?",
+      "body": "Friday lunch poll! What should we order - tacos, ramen, or salad? Vote by end of day.",
+      "gold_lane": 4,
+      "lane": "low",
+      "tags": [
+        "poll",
+        "lunch",
+        "low"
+      ]
+    },
+    {
+      "id": "eval-0040",
+      "subject": "Ten product launches you missed this week",
+      "from_name": "Product Weekly",
+      "from_email": "newsletter@productweekly.com",
+      "snippet": "The biggest product launches from this week, curated for busy PMs.",
+      "body": "Here are the ten biggest product launches you might have missed this week. From AI tools to new SaaS platforms...",
+      "gold_lane": 3,
+      "lane": "newsletter",
+      "tags": [
+        "newsletter",
+        "product",
+        "bulk"
+      ]
+    },
+    {
+      "id": "eval-0037",
+      "subject": "Swiggy Super - free delivery this month",
+      "from_name": "Swiggy",
+      "from_email": "promo@swiggy.in",
+      "snippet": "Enjoy free delivery on all orders this month with Swiggy Super.",
+      "body": "Free delivery on all orders this month! No minimum order value. Swiggy Super members get exclusive perks.",
+      "gold_lane": 3,
+      "lane": "newsletter",
+      "tags": [
+        "swiggy",
+        "promo",
+        "newsletter"
+      ]
+    },
+    {
+      "id": "eval-0046",
+      "subject": "Lunch poll: Tacos, ramen or salad?",
+      "from_name": "Office Admin",
+      "from_email": "admin@office.com",
+      "snippet": "Friday lunch poll - what are we ordering?",
+      "body": "Friday lunch poll! What should we order - tacos, ramen, or salad? Vote by end of day.",
+      "gold_lane": 4,
+      "lane": "low",
+      "tags": [
+        "poll",
+        "lunch",
+        "low"
+      ]
+    },
+    {
+      "id": "eval-0004",
+      "subject": "Server down - production incident",
+      "from_name": "DevOps Team",
+      "from_email": "devops@company.com",
+      "snippet": "Production server is down. All hands needed to restore service.",
+      "body": "CRITICAL: Production server is down since 2:30 AM. All hands needed. Join the war room immediately.",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "incident",
+        "production",
+        "urgent"
+      ]
+    },
+    {
+      "id": "eval-0030",
+      "subject": "Your payout of ₹12,500 was sent",
+      "from_name": "Stripe",
+      "from_email": "receipts@stripe.com",
+      "snippet": "A payout of ₹12,500 was initiated to your bank account. No action needed.",
+      "body": "Your Stripe payout of ₹12,500 has been initiated and will arrive in your bank account within 1-2 business days.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "stripe",
+        "payout",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0053",
+      "subject": "You're invited to our webinar",
+      "from_name": "Webinar Team",
+      "from_email": "invites@webinar.com",
+      "snippet": "Join our free webinar on digital marketing strategies for small businesses.",
+      "body": "You're invited to our free webinar on digital marketing strategies for small businesses. Register now!",
+      "gold_lane": 4,
+      "lane": "low",
+      "tags": [
+        "webinar",
+        "promo",
+        "low"
+      ]
+    },
+    {
+      "id": "eval-0005",
+      "subject": "Invoice ₹45,000 overdue - pay today",
+      "from_name": "Vendor Corp",
+      "from_email": "billing@vendorcorp.in",
+      "snippet": "Invoice #INV-2024-045 for ₹45,000 is overdue. Please pay today to avoid service suspension.",
+      "body": "Dear Customer, Invoice #INV-2024-045 for ₹45,000 is now overdue. Please remit payment today to avoid service suspension.",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "invoice",
+        "payment",
+        "urgent"
+      ]
+    },
+    {
+      "id": "eval-0055",
+      "subject": "Server access chennai office",
+      "from_name": "IT Support",
+      "from_email": "it@chennaioffice.com",
+      "snippet": "Server access illa sir, please check and fix.",
+      "body": "Server access illa sir. Please check and fix as soon as possible. Team is waiting.",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "tanglish",
+        "it",
+        "needs_reply"
+      ]
+    },
+    {
+      "id": "eval-0011",
+      "subject": "Invoice ₹45,000 overdue - pay today",
+      "from_name": "Vendor Corp",
+      "from_email": "billing@vendorcorp.in",
+      "snippet": "Invoice #INV-2024-045 for ₹45,000 is overdue. Please pay today to avoid service suspension.",
+      "body": "Dear Customer, Invoice #INV-2024-045 for ₹45,000 is now overdue. Please remit payment today to avoid service suspension.",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "invoice",
+        "payment",
+        "urgent"
+      ]
+    },
+    {
+      "id": "eval-0043",
+      "subject": "LinkedIn: 3 people viewed your profile",
+      "from_name": "LinkedIn",
+      "from_email": "notifications@linkedin.com",
+      "snippet": "Krishna, Rahul, and Priya viewed your LinkedIn profile this week.",
+      "body": "Who's viewing your profile? Krishna, Rahul, and Priya viewed your LinkedIn profile this week. Upgrade to see more.",
+      "gold_lane": 3,
+      "lane": "newsletter",
+      "tags": [
+        "linkedin",
+        "social",
+        "newsletter"
+      ]
+    },
+    {
+      "id": "eval-0023",
+      "subject": "Please confirm your attendance",
+      "from_name": "Event Coordinator",
+      "from_email": "events@conference.in",
+      "snippet": "Please confirm your attendance for the annual tech summit by EOD.",
+      "body": "Dear Delegate, Please confirm your attendance for the Annual Tech Summit 2024 by end of day today so we can finalize arrangements.",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "event",
+        "confirmation"
+      ]
+    },
+    {
+      "id": "eval-0052",
+      "subject": "Social notification: 3 new connections",
+      "from_name": "LinkedIn",
+      "from_email": "notifications@linkedin.com",
+      "snippet": "Krishna and 2 others are now in your LinkedIn network.",
+      "body": "Your network is growing! Krishna Sharma and 2 others are now in your LinkedIn network.",
+      "gold_lane": 4,
+      "lane": "low",
+      "tags": [
+        "social",
+        "linkedin",
+        "low"
+      ]
+    },
+    {
+      "id": "eval-0031",
+      "subject": "New sign-in to your Google Account",
+      "from_name": "Google",
+      "from_email": "no-reply@accounts.google.com",
+      "snippet": "We noticed a new sign-in to your Google Account on a Windows device. If this was you, you don't need to do anything.",
+      "body": "Security notification: A new sign-in to your Google Account was detected on a Windows device. If this was you, no action is needed.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "google",
+        "security",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0025",
+      "subject": "Your payout of ₹12,500 was sent",
+      "from_name": "Stripe",
+      "from_email": "receipts@stripe.com",
+      "snippet": "A payout of ₹12,500 was initiated to your bank account. No action needed.",
+      "body": "Your Stripe payout of ₹12,500 has been initiated and will arrive in your bank account within 1-2 business days.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "stripe",
+        "payout",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0001",
+      "subject": "Payment failed - update your card today",
+      "from_name": "HDFC Bank",
+      "from_email": "alerts@hdfcbank.com",
+      "snippet": "Your auto-payment of ₹2,499 failed. Please update your card details to avoid service interruption.",
+      "body": "Dear Customer, Your recent payment of ₹2,499 for HDFC Bank credit card has failed. Please update your card details today to avoid late fees and service interruption.",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "bank",
+        "payment",
+        "urgent"
+      ]
+    },
+    {
+      "id": "eval-0047",
+      "subject": "Social notification: 3 new connections",
+      "from_name": "LinkedIn",
+      "from_email": "notifications@linkedin.com",
+      "snippet": "Krishna and 2 others are now in your LinkedIn network.",
+      "body": "Your network is growing! Krishna Sharma and 2 others are now in your LinkedIn network.",
+      "gold_lane": 4,
+      "lane": "low",
+      "tags": [
+        "social",
+        "linkedin",
+        "low"
+      ]
+    },
+    {
+      "id": "eval-0026",
+      "subject": "New sign-in to your Google Account",
+      "from_name": "Google",
+      "from_email": "no-reply@accounts.google.com",
+      "snippet": "We noticed a new sign-in to your Google Account on a Windows device. If this was you, you don't need to do anything.",
+      "body": "Security notification: A new sign-in to your Google Account was detected on a Windows device. If this was you, no action is needed.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "google",
+        "security",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0058",
+      "subject": "Invoice payment nadathite",
+      "from_name": "Accounts",
+      "from_email": "accounts@localvendor.in",
+      "snippet": "Invoice payment nadathite sir, pending aagirathu.",
+      "body": "Sir, invoice payment nadathite. Amount pending aagirathu. Please process today.",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "tanglish",
+        "payment",
+        "urgent"
+      ]
+    },
+    {
+      "id": "eval-0029",
+      "subject": "Weekly team sync notes",
+      "from_name": "Office Manager",
+      "from_email": "office@company.com",
+      "snippet": "Here are the notes from this week's team sync meeting.",
+      "body": "Hi team, Here are the notes from this week's team sync. Please review and let us know if anything was missed.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "meeting",
+        "notes",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0042",
+      "subject": "Swiggy Super - free delivery this month",
+      "from_name": "Swiggy",
+      "from_email": "promo@swiggy.in",
+      "snippet": "Enjoy free delivery on all orders this month with Swiggy Super.",
+      "body": "Free delivery on all orders this month! No minimum order value. Swiggy Super members get exclusive perks.",
+      "gold_lane": 3,
+      "lane": "newsletter",
+      "tags": [
+        "swiggy",
+        "promo",
+        "newsletter"
+      ]
+    },
+    {
+      "id": "eval-0027",
+      "subject": "Account recovered successfully",
+      "from_name": "Google",
+      "from_email": "no-reply@accounts.google.com",
+      "snippet": "Welcome back to your account. Your Google Account has been recovered.",
+      "body": "Welcome back! Your Google Account has been successfully recovered. If you didn't request this, contact support immediately.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "google",
+        "recovery",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0050",
+      "subject": "Cold outreach: SEO services for your business",
+      "from_name": "SEO Agency",
+      "from_email": "sales@seoagency.com",
+      "snippet": "Quick 15 min to show our SEO service? We can help you rank #1 on Google.",
+      "body": "Hi, I'd love to show you our SEO service in a quick 15-minute call. We've helped 50+ businesses rank #1 on Google. Interested?",
+      "gold_lane": 4,
+      "lane": "low",
+      "tags": [
+        "cold",
+        "sales",
+        "seo"
+      ]
+    },
+    {
+      "id": "eval-0013",
+      "subject": "Can you review the Q3 deck?",
+      "from_name": "Rahul Sharma",
+      "from_email": "rahul@startup.in",
+      "snippet": "Can you review the Q3 pitch deck and send feedback by tomorrow?",
+      "body": "Hi, Can you review the Q3 pitch deck I shared yesterday and send your feedback by tomorrow? Thanks, Rahul",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "colleague",
+        "review",
+        "question"
+      ]
+    },
+    {
+      "id": "eval-0036",
+      "subject": "Zomato Gold - 50% off this weekend",
+      "from_name": "Zomato",
+      "from_email": "offers@zomato.com",
+      "snippet": "Get 50% off at your favorite restaurants this weekend with Zomato Gold.",
+      "body": "Weekend special! Get 50% off at 1,000+ restaurants with Zomato Gold. Offer valid Sat-Sun only.",
+      "gold_lane": 3,
+      "lane": "newsletter",
+      "tags": [
+        "zomato",
+        "promo",
+        "newsletter"
+      ]
+    },
+    {
+      "id": "eval-0045",
+      "subject": "Cold outreach: SEO services for your business",
+      "from_name": "SEO Agency",
+      "from_email": "sales@seoagency.com",
+      "snippet": "Quick 15 min to show our SEO service? We can help you rank #1 on Google.",
+      "body": "Hi, I'd love to show you our SEO service in a quick 15-minute call. We've helped 50+ businesses rank #1 on Google. Interested?",
+      "gold_lane": 4,
+      "lane": "low",
+      "tags": [
+        "cold",
+        "sales",
+        "seo"
+      ]
+    },
+    {
+      "id": "eval-0039",
+      "subject": "This week in tech - India edition",
+      "from_name": "TechCrunch India",
+      "from_email": "india@techcrunch.com",
+      "snippet": "The biggest tech stories from India this week, in your inbox every Friday.",
+      "body": "From funding rounds to new product launches, here's what happened in Indian tech this week.",
+      "gold_lane": 3,
+      "lane": "newsletter",
+      "tags": [
+        "newsletter",
+        "tech",
+        "bulk"
+      ]
+    },
+    {
+      "id": "eval-0033",
+      "subject": "Order shipped - tracking #IN123456",
+      "from_name": "Amazon.in",
+      "from_email": "shipment-tracking@amazon.in",
+      "snippet": "Your order #IN123456789 has been shipped and is on its way.",
+      "body": "Great news! Your Amazon.in order #IN123456789 has been shipped and is on its way to you. Expected delivery: Dec 16.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "amazon",
+        "shipping",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0056",
+      "subject": "Invoice payment nadathite",
+      "from_name": "Accounts",
+      "from_email": "accounts@localvendor.in",
+      "snippet": "Invoice payment nadathite sir, pending aagirathu.",
+      "body": "Sir, invoice payment nadathite. Amount pending aagirathu. Please process today.",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "tanglish",
+        "payment",
+        "urgent"
+      ]
+    },
+    {
+      "id": "eval-0014",
+      "subject": "Are you free for a call tomorrow?",
+      "from_name": "Priya Nair",
+      "from_email": "priya@designstudio.com",
+      "snippet": "Are you free for a quick call tomorrow to discuss the website redesign?",
+      "body": "Hi, Are you free for a quick call tomorrow afternoon to discuss the website redesign? Let me know what time works for you.",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "meeting",
+        "question"
+      ]
+    },
+    {
+      "id": "eval-0049",
+      "subject": "Flash sale - 70% off everything",
+      "from_name": "Myntra",
+      "from_email": "sale@myntra.com",
+      "snippet": "Biggest sale of the year! 70% off everything for 48 hours only.",
+      "body": "Myntra Big Fashion Sale! 70% off everything for 48 hours only. Shop now before it's gone.",
+      "gold_lane": 4,
+      "lane": "low",
+      "tags": [
+        "myntra",
+        "sale",
+        "low"
+      ]
+    },
+    {
+      "id": "eval-0060",
+      "subject": "Forwarded: Client feedback on proposal",
+      "from_name": "Account Manager",
+      "from_email": "am@agency.com",
+      "snippet": "Forwarding client feedback on our proposal - for your information.",
+      "body": "Forwarding the client feedback on our proposal. They seem happy with the approach. For your information.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "forwarded",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0003",
+      "subject": "Your account was accessed from a new device",
+      "from_name": "Google",
+      "from_email": "no-reply@accounts.google.com",
+      "snippet": "We detected a sign-in to your Google Account from a new Windows device in Bengaluru.",
+      "body": "Security alert: We detected a sign-in to your Google Account from a Windows device in Bengaluru, India. If this wasn't you, secure your account immediately.",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "security",
+        "google",
+        "urgent"
+      ]
+    },
+    {
+      "id": "eval-0028",
+      "subject": "Order shipped - tracking #IN123456",
+      "from_name": "Amazon.in",
+      "from_email": "shipment-tracking@amazon.in",
+      "snippet": "Your order #IN123456789 has been shipped and is on its way.",
+      "body": "Great news! Your Amazon.in order #IN123456789 has been shipped and is on its way to you. Expected delivery: Dec 16.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "amazon",
+        "shipping",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0038",
+      "subject": "LinkedIn: 3 people viewed your profile",
+      "from_name": "LinkedIn",
+      "from_email": "notifications@linkedin.com",
+      "snippet": "Krishna, Rahul, and Priya viewed your LinkedIn profile this week.",
+      "body": "Who's viewing your profile? Krishna, Rahul, and Priya viewed your LinkedIn profile this week. Upgrade to see more.",
+      "gold_lane": 3,
+      "lane": "newsletter",
+      "tags": [
+        "linkedin",
+        "social",
+        "newsletter"
+      ]
+    },
+    {
+      "id": "eval-0006",
+      "subject": "Flight cancelled - rebook now",
+      "from_name": "IndiGo Airlines",
+      "from_email": "support@goindigo.in",
+      "snippet": "Your 6E 6541 flight from Delhi to Mumbai on Dec 15 has been cancelled. Please rebook.",
+      "body": "Your IndiGo flight 6E 6541 (DEL-BOM) on Dec 15 has been cancelled due to weather. Please rebook at your earliest convenience.",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "travel",
+        "cancelled",
+        "urgent"
+      ]
+    },
+    {
+      "id": "eval-0035",
+      "subject": "Ten product launches you missed this week",
+      "from_name": "Product Weekly",
+      "from_email": "newsletter@productweekly.com",
+      "snippet": "The biggest product launches from this week, curated for busy PMs.",
+      "body": "Here are the ten biggest product launches you might have missed this week. From AI tools to new SaaS platforms...",
+      "gold_lane": 3,
+      "lane": "newsletter",
+      "tags": [
+        "newsletter",
+        "product",
+        "bulk"
+      ]
+    },
+    {
+      "id": "eval-0054",
+      "subject": "Flash sale - 70% off everything",
+      "from_name": "Myntra",
+      "from_email": "sale@myntra.com",
+      "snippet": "Biggest sale of the year! 70% off everything for 48 hours only.",
+      "body": "Myntra Big Fashion Sale! 70% off everything for 48 hours only. Shop now before it's gone.",
+      "gold_lane": 4,
+      "lane": "low",
+      "tags": [
+        "myntra",
+        "sale",
+        "low"
+      ]
+    },
+    {
+      "id": "eval-0044",
+      "subject": "This week in tech - India edition",
+      "from_name": "TechCrunch India",
+      "from_email": "india@techcrunch.com",
+      "snippet": "The biggest tech stories from India this week, in your inbox every Friday.",
+      "body": "From funding rounds to new product launches, here's what happened in Indian tech this week.",
+      "gold_lane": 3,
+      "lane": "newsletter",
+      "tags": [
+        "newsletter",
+        "tech",
+        "bulk"
+      ]
+    },
+    {
+      "id": "eval-0007",
+      "subject": "Payment failed - update your card today",
+      "from_name": "HDFC Bank",
+      "from_email": "alerts@hdfcbank.com",
+      "snippet": "Your auto-payment of ₹2,499 failed. Please update your card details to avoid service interruption.",
+      "body": "Dear Customer, Your recent payment of ₹2,499 for HDFC Bank credit card has failed. Please update your card details today to avoid late fees and service interruption.",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "bank",
+        "payment",
+        "urgent"
+      ]
+    },
+    {
+      "id": "eval-0059",
+      "subject": "FYI: Release moved to Monday",
+      "from_name": "Project Manager",
+      "from_email": "pm@company.com",
+      "snippet": "FYI - the release has been moved to Monday. No action needed from you.",
+      "body": "FYI - The product release has been moved from Friday to Monday. No action needed from your side.",
+      "gold_lane": 2,
+      "lane": "fyi",
+      "tags": [
+        "cc-only",
+        "fyi"
+      ]
+    },
+    {
+      "id": "eval-0009",
+      "subject": "Your account was accessed from a new device",
+      "from_name": "Google",
+      "from_email": "no-reply@accounts.google.com",
+      "snippet": "We detected a sign-in to your Google Account from a new Windows device in Bengaluru.",
+      "body": "Security alert: We detected a sign-in to your Google Account from a Windows device in Bengaluru, India. If this wasn't you, secure your account immediately.",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "security",
+        "google",
+        "urgent"
+      ]
+    },
+    {
+      "id": "eval-0015",
+      "subject": "Invoice 4021 question - is total before tax?",
+      "from_name": "Lena Fischer",
+      "from_email": "lena@vendor.com",
+      "snippet": "Lena asks whether invoice 4021 is shown before tax or including GST.",
+      "body": "Hi, Regarding invoice 4021 - is the total amount shown before tax or including GST? Need clarification for our accounting.",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "vendor",
+        "invoice",
+        "question"
+      ]
+    },
+    {
+      "id": "eval-0016",
+      "subject": "Can we move Thursday's meeting?",
+      "from_name": "Dev Patel",
+      "from_email": "dev@company.com",
+      "snippet": "Can we move Thursday's launch review to Friday? Something came up.",
+      "body": "Hi, Can we move Thursday's launch review to Friday morning? Something urgent came up. Let me know if that works.",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "meeting",
+        "reschedule"
+      ]
+    },
+    {
+      "id": "eval-0018",
+      "subject": "Feedback needed on proposal",
+      "from_name": "Sarah Johnson",
+      "from_email": "sarah@consulting.co",
+      "snippet": "Could you share your thoughts on the proposal I sent last week?",
+      "body": "Hi, Could you share your thoughts on the proposal I sent last week? I'd appreciate your feedback before we send it to the client.",
+      "gold_lane": 1,
+      "lane": "needs_reply",
+      "tags": [
+        "proposal",
+        "feedback"
+      ]
+    },
+    {
+      "id": "eval-0048",
+      "subject": "You're invited to our webinar",
+      "from_name": "Webinar Team",
+      "from_email": "invites@webinar.com",
+      "snippet": "Join our free webinar on digital marketing strategies for small businesses.",
+      "body": "You're invited to our free webinar on digital marketing strategies for small businesses. Register now!",
+      "gold_lane": 4,
+      "lane": "low",
+      "tags": [
+        "webinar",
+        "promo",
+        "low"
+      ]
+    },
+    {
+      "id": "eval-0002",
+      "subject": "Contract renewal needed by Friday - legal waiting",
+      "from_name": "Maya Ortiz",
+      "from_email": "maya@client.com",
+      "snippet": "The contract renewal needs to be signed by Friday. Legal is waiting for your response.",
+      "body": "Hi, The Q3 contract renewal needs your signature by Friday. Our legal team is waiting. Can you review and sign today?",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "client",
+        "contract",
+        "deadline"
+      ]
+    },
+    {
+      "id": "eval-0008",
+      "subject": "Contract renewal needed by Friday - legal waiting",
+      "from_name": "Maya Ortiz",
+      "from_email": "maya@client.com",
+      "snippet": "The contract renewal needs to be signed by Friday. Legal is waiting for your response.",
+      "body": "Hi, The Q3 contract renewal needs your signature by Friday. Our legal team is waiting. Can you review and sign today?",
+      "gold_lane": 0,
+      "lane": "urgent",
+      "tags": [
+        "client",
+        "contract",
+        "deadline"
+      ]
+    },
+    {
+      "id": "eval-0041",
+      "subject": "Zomato Gold - 50% off this weekend",
+      "from_name": "Zomato",
+      "from_email": "offers@zomato.com",
+      "snippet": "Get 50% off at your favorite restaurants this weekend with Zomato Gold.",
+      "body": "Weekend special! Get 50% off at 1,000+ restaurants with Zomato Gold. Offer valid Sat-Sun only.",
+      "gold_lane": 3,
+      "lane": "newsletter",
+      "tags": [
+        "zomato",
+        "promo",
+        "newsletter"
+      ]
+    }
+  ]
+}
