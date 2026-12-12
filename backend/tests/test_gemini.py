@@ -228,7 +228,8 @@ def test_draft_falls_back_when_call_fails(monkeypatch):
         lambda *a, **k: _Resp(status_code=500, payload={}),
     )
     thread = {"subject": "Hello", "from_name": "Maya", "from_email": "m@x.com"}
-    body = GeminiProvider("key").draft(thread, "formal", {"user_name": "Kothaa"})
+    result = GeminiProvider("key").draft(thread, "formal", {"user_name": "Kothaa"})
+    body = result["draft"] if isinstance(result, dict) else result
     assert body.startswith("Dear Maya,")
     assert "Hello" in body
     assert body.rstrip().endswith("Kothaa")
@@ -244,18 +245,22 @@ def test_mock_draft_uses_user_name_for_every_style():
     short = provider.draft(thread, "short", {"user_name": "Kothaa"})
     formal = provider.draft(thread, "formal", {"user_name": "Kothaa"})
 
-    assert default.rstrip().endswith("Thanks,\nKothaa")
-    assert short.rstrip().endswith("Kothaa")
-    assert formal.rstrip().endswith("Kind regards,\nKothaa")
-    assert all("Sam" not in body for body in (default, short, formal))
+    def _body(r):
+        return r["draft"] if isinstance(r, dict) else r
+
+    assert _body(default).rstrip().endswith("Thanks,\nKothaa")
+    assert _body(short).rstrip().endswith("Kothaa")
+    assert _body(formal).rstrip().endswith("Kind regards,\nKothaa")
+    assert all("Sam" not in _body(b) for b in (default, short, formal))
 
 
 def test_mock_draft_without_name_does_not_invent_one():
     from app.services.ai.mock import MockProvider
 
-    body = MockProvider().draft(
+    result = MockProvider().draft(
         {"subject": "Hello", "from_name": "Maya"}, "default", {}
     )
+    body = result["draft"] if isinstance(result, dict) else result
     assert body.rstrip().endswith("Thanks,")
     assert "Sam" not in body
 
@@ -268,12 +273,15 @@ def test_mock_short_draft_is_genuinely_short_and_natural():
     short = provider.draft(thread, "short", {"user_name": "Kothaa"})
     default = provider.draft(thread, "default", {"user_name": "Kothaa"})
 
+    def _body(r):
+        return r["draft"] if isinstance(r, dict) else r
+
     # Short is meaningfully shorter than default.
-    assert len(short) < len(default)
+    assert len(_body(short)) < len(_body(default))
     # Natural, simple sign-off with the user's name.
-    assert short.rstrip().endswith("Kothaa")
-    assert "get back to you shortly" not in short
-    assert "Sam" not in short
+    assert _body(short).rstrip().endswith("Kothaa")
+    assert "get back to you shortly" not in _body(short)
+    assert "Sam" not in _body(short)
 
 
 def test_mock_regenerate_cycles_through_styles():
@@ -284,11 +292,14 @@ def test_mock_regenerate_cycles_through_styles():
     styles = ["default", "short", "formal", "default"]
     bodies = [provider.draft(thread, s, {"user_name": "Kothaa"}) for s in styles]
 
+    def _body(r):
+        return r["draft"] if isinstance(r, dict) else r
+
     # Cycling returns to default content after formal.
-    assert bodies[0] == bodies[3]
+    assert _body(bodies[0]) == _body(bodies[3])
     # Each style is distinct.
-    assert bodies[0] != bodies[1] != bodies[2]
-    assert all("Sam" not in b for b in bodies)
+    assert _body(bodies[0]) != _body(bodies[1]) != _body(bodies[2])
+    assert all("Sam" not in _body(b) for b in bodies)
 
 
 def test_factory_selects_gemini(monkeypatch):

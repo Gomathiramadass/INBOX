@@ -28,6 +28,8 @@ from ..models import (
 )
 from ..schemas.settings import (
     DeleteDataRequest,
+    KnowledgeProfile,
+    SettingsProfilePatchRequest,
     SettingsResponse,
     SettingsPatchRequest,
 )
@@ -52,6 +54,7 @@ def get_settings():
         settings, from_attributes=True
     ).model_dump()
     data["user_name"] = user.name if user else ""
+    data["knowledge_profile"] = settings.knowledge_profile
     return jsonify(data), 200
 
 
@@ -100,6 +103,42 @@ def patch_settings():
         settings, from_attributes=True
     ).model_dump()
     data["user_name"] = user.name if user else ""
+    return jsonify(data), 200
+
+
+@bp.patch("/settings/profile")
+@jwt_required()
+def patch_profile():
+    user_id = get_jwt_identity()
+    settings = db.session.get(Settings, user_id)
+    if not settings:
+        return _err("not_found", "Settings not found.", 404)
+
+    try:
+        data = SettingsProfilePatchRequest(**request.get_json(force=True) or {})
+    except Exception as exc:
+        return _err("invalid_request", str(exc) or "Invalid request body.", 400)
+
+    if data.profile is None:
+        return _err("invalid_request", "profile is required.", 400)
+
+    profile_dict = data.profile.model_dump(exclude_none=True)
+    settings.knowledge_profile = json.dumps(profile_dict)
+    db.session.add(settings)
+    db.session.commit()
+
+    log_action(
+        user_id,
+        "profile_changed",
+        f"updated: {', '.join(profile_dict.keys())}",
+    )
+
+    user = db.session.get(User, user_id)
+    data = SettingsResponse.model_validate(
+        settings, from_attributes=True
+    ).model_dump()
+    data["user_name"] = user.name if user else ""
+    data["knowledge_profile"] = settings.knowledge_profile
     return jsonify(data), 200
 
 

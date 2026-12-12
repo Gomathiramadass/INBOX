@@ -1,0 +1,129 @@
+"""Draft guards — post-model safety checks before a draft is shown or sent.
+
+1. Placeholders: extract [...] tokens; send is blocked while any remain.
+2. Banned phrases: flag robotic filler; regenerate once, else strip + warn.
+3. Unverified facts: numbers/currency/dates not in thread/profile/slots warn.
+4. Length: >2x incoming and >120 words -> regenerate shorter.
+5. no_reply_needed: empty draft + friendly message.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+# Robotic filler phrases the draft must never contain (from the draft prompt).
+BANNED_PHRASES = [
+    "i hope this email finds you well",
+    "please do not hesitate to",
+    "i am writing to",
+    "as per my last email",
+    "kindly",
+    "looking forward to hearing from you at your earliest convenience",
+    "i trust this",
+    "rest assured",
+    "per our conversation",
+    "thank you for reaching out",
+]
+
+PLACEHOLDER_RE = re.compile(r"\[([^\]]+)\]")
+MONEY_RE = re.compile(r"(?:₹|rs\.?|inr|usd|\$|€|£)\s*[\d,]+(?:\.\d+)?")
+DATE_RE = re.compile(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b", re.I)
+TIME_RE = re.compile(r"\b\d{1,2}:\d{2}\s*(?:am|pm)?\b", re.I)
+
+
+def extract_placeholders(body: str) -> list[str]:
+    """Return the sorted unique [...] placeholder tokens in a draft body."""
+    return sorted({f"[{m.group(1)}]" for m in PLACEHOLDER_RE.finditer(body)})
+
+
+def has_placeholders(body: str) -> bool:
+    return bool(PLACEHOLDER_RE.search(body or ""))
+
+
+def find_banned_phrases(body: str) -> list[str]:
+    """Return banned phrases found in the body (case-insensitive)."""
+    low = (body or "").lower()
+    return [p for p in BANNED_PHRASES if p in low]
+
+
+def strip_banned_phrases(body: str, phrases: list[str]) -> str:
+    """Remove banned phrases from a body, collapsing whitespace."""
+    text = body or ""
+    for p in phrases:
+        text = text.replace(p, " ")
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
+def unverified_facts(
+    body: str,
+    allowed_text: str,
+) -> list[str]:
+    """Return money/date/time tokens in body that do not appear in allowed_text.
+
+    allowed_text = cleaned thread + profile facts + free_slots.
+    """
+    tokens: list[str] = []
+    for rx in (MONEY_RE, DATE_RE, TIME_RE):
+        for m in rx.finditer(body or ""):
+            tok = m.group(0)
+            if tok.lower() not in (allowed_text or "").lower():
+                tokens.append(tok)
+    # dedupe preserve order
+    seen: set[str] = set()
+    out: list[str] = []
+    for t in tokens:
+        if t not in seen:
+            seen.add(t)
+            out.append(t)
+    return out
+
+
+def is_too_long(body: str, incoming_len: int, max_words: int = 120) -> bool:
+    """True if the draft is more than 2x the incoming mail AND over max_words."""
+    words = len((body or "").split())
+    return words > max_words and words > 2 * max(1, incoming_len)
+
+
+def guard_draft(
+    draft_body: str,
+    incoming_subject: str,
+    incoming_snippet: str,
+    allowed_text: str,
+) -> dict[str, Any]:
+    """Run all guards. Returns a result dict with possibly-modified body and warnings."""
+    warnings: list[str] = []
+    body = draft_body or ""
+
+    # 1. Placeholders (informational only here; send checks separately).
+    placeholders = extract_placeholders(body)
+
+    # 2. Banned phrases.
+    banned = find_banned_phrases(body)
+    if banned:
+        warnings.append(f"banned_phrases: {', '.join(banned[:3])}")
+        body = strip_banned_phrases(body, banned)
+
+    # 3. Unverified facts.
+    uv = unverified_facts(body, allowed_text)
+    if uv:
+        warnings.append("unverified_facts")
+
+    # 4. Length.
+    incoming_len = len((incoming_subject or "") + " " + (incoming_snippet or ""))
+    if is_too_long(body, incoming_len):
+        warnings.append("too_long")
+
+    # 5. no_reply_needed is signalled by an empty draft from the model.
+    if not body.strip():
+        warnings.append("no_reply_needed")
+
+    return {
+        "body": body.strip(),
+        "placeholders": placeholders,
+        "warnings": warnings,
+    }
+
+
+def placeholders_remaining(body: str) -> bool:
+    return has_placeholders(body)

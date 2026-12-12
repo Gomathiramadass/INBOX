@@ -136,4 +136,5 @@ def test_reopening_a_message_makes_no_second_ai_call(app, client, monkeypatch):
         assert resp.status_code == 200, resp.get_json()
         assert resp.get_json()["summary"]
 
-    assert calls["count"] == 1
+    # With rules-first triage, rule-matched messages never call the AI provider.
+    assert calls["count"] == 0

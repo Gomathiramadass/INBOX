@@ -262,14 +262,18 @@ class GeminiProvider(AIProvider):
         result = {
             "category": max(0, min(4, category)),
             "confidence": round(confidence, 2),
+            "needs_reply": bool(data.get("needs_reply", True)),
+            "sender_type": str(data.get("sender_type", "person")),
             "summary": str(data.get("summary", ""))[:500],
             "asks": [str(a)[:200] for a in asks[:5]],
             "deadline": deadline,
+            "key_facts": [str(k)[:80] for k in (data.get("key_facts") or [])[:5]],
+            "reason": str(data.get("reason", ""))[:120],
         }
         self._write_cache(message_id, result)
         return result
 
-    def draft(self, thread: dict, style: str, context: dict) -> str:
+    def draft(self, thread: dict, style: str, context: dict) -> dict:
         self.last_fallback = None
         self.last_json_first_try = None
         user = (
@@ -283,7 +287,29 @@ class GeminiProvider(AIProvider):
         if not raw:
             self.last_fallback = self.last_error or "empty_response"
             return self._fallback.draft(thread, style, context)
-        return raw
+        # Try to parse the v2 JSON schema; fall back to mock if it fails.
+        try:
+            import json as _json
+
+            data = _json.loads(raw)
+            if isinstance(data, dict):
+                return {
+                    "draft": str(data.get("draft", "")),
+                    "placeholders": data.get("placeholders") or [],
+                    "assumptions": data.get("assumptions") or [],
+                    "answers_all_asks": bool(data.get("answers_all_asks", True)),
+                    "warnings": data.get("warnings") or [],
+                }
+        except Exception:
+            pass
+        # Wrap raw text as a draft with no placeholders/warnings.
+        return {
+            "draft": raw.strip(),
+            "placeholders": [],
+            "assumptions": [],
+            "answers_all_asks": True,
+            "warnings": [],
+        }
 
     def extract_tasks(self, msg: dict) -> list[dict]:
         self.last_fallback = None

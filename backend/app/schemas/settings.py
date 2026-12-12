@@ -25,6 +25,25 @@ class SettingsPatchRequest(BaseModel):
     reduce_motion: bool | None = None
 
 
+class KnowledgeProfile(BaseModel):
+    name: str | None = None
+    role: str | None = None
+    signature: str | None = None
+    default_tone: str | None = Field(default=None, pattern="^(friendly|neutral|formal)$")
+    language: str | None = None
+    timezone: str | None = None
+    working_hours: str | None = None
+    vip_senders: list[str] = []
+    never_urgent: list[str] = []
+    facts_you_may_use: list[str] = []
+    reply_snippets: list[str] = []
+    dont: list[str] = []
+
+
+class SettingsProfilePatchRequest(BaseModel):
+    profile: KnowledgeProfile | None = None
+
+
 class ExportResponse(BaseModel):
     export_url: str | None = None
     message: str

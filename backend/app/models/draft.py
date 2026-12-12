@@ -28,6 +28,12 @@ class Draft(db.Model):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
+    # Placeholders ([...] tokens) extracted from the draft body; send is
+    # blocked while any remain.
+    placeholders: Mapped[str | None] = mapped_column(Text, nullable=True)
+    warnings: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assumptions: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     message = relationship("Message", back_populates="drafts")
     user = relationship("User", back_populates="drafts")
     pending_send: Mapped["PendingSend"] = relationship(back_populates="draft", uselist=False, cascade="all, delete-orphan")
@@ -41,6 +47,9 @@ class Draft(db.Model):
             "version": self.version,
             "body": self.body,
             "status": self.status,
+            "placeholders": self.placeholders,
+            "warnings": self.warnings,
+            "assumptions": self.assumptions,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 

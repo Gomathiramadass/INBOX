@@ -44,10 +44,11 @@ class MockProvider(AIProvider):
     name = "mock"
 
     def triage(self, msg: dict) -> dict:
+        # triage_rules runs first; this is only reached for edge cases.
         text = f"{msg.get('subject','')} {msg.get('snippet','')} {msg.get('body','')}".lower()
         asks: list[str] = []
 
-        # 1. Urgent — highest priority (even system emails with urgent keywords stay urgent)
+        # 1. Urgent — highest priority
         for kw in URGENT_KEYWORDS:
             if kw in text:
                 return self._result(0, 0.9, msg, asks, text)
@@ -64,7 +65,7 @@ class MockProvider(AIProvider):
             if kw in text:
                 return self._result(2, 0.8, msg, asks, text)
 
-        # 4. Low priority (overrides needs_reply for poll/lunch contexts)
+        # 4. Low priority
         for kw in LOW_KEYWORDS:
             if kw in text:
                 return self._result(4, 0.7, msg, asks, text)
@@ -87,12 +88,16 @@ class MockProvider(AIProvider):
         return {
             "category": category,
             "confidence": round(confidence, 2),
+            "needs_reply": bool("?" in text or "can you" in text or "could you" in text or "please" in text),
+            "sender_type": "person",
             "summary": msg.get("snippet", "")[:120],
             "asks": asks[:3],
             "deadline": None,
+            "key_facts": [],
+            "reason": "mock provider fallback",
         }
 
-    def draft(self, thread: dict, style: str, context: dict) -> str:
+    def draft(self, thread: dict, style: str, context: dict) -> dict:
         to = thread.get("from_name", "there")
         subject = thread.get("subject", "")
         user_name = str(context.get("user_name") or "").strip()
@@ -135,7 +140,14 @@ class MockProvider(AIProvider):
             body += f"\n\n{close}"
         if user_name:
             body += f"\n{user_name}"
-        return body
+
+        return {
+            "draft": body,
+            "placeholders": [],
+            "assumptions": [],
+            "answers_all_asks": True,
+            "warnings": [],
+        }
 
     def extract_tasks(self, msg: dict) -> list[dict]:
         text = f"{msg.get('subject','')} {msg.get('snippet','')}".lower()

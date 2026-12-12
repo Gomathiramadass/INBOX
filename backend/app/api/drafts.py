@@ -17,6 +17,7 @@ from ..schemas.drafts import (
     DraftSendResponse,
 )
 from ..services.audit import log_action
+from ..services.draft_guard import placeholders_remaining
 from ._scope import active_account_criterion
 
 bp = Blueprint("drafts", __name__)
@@ -183,7 +184,13 @@ def get_draft(draft_id: str):
     draft = _get_draft(user_id, draft_id)
     if not draft:
         return _err("not_found", "Draft not found.", 404)
-    return jsonify(_draft_json(draft)), 200
+    data = _draft_json(draft)
+    import json
+
+    data["placeholders"] = draft.placeholders
+    data["warnings"] = draft.warnings
+    data["assumptions"] = draft.assumptions
+    return jsonify(data), 200
 
 
 @bp.patch("/drafts/<string:draft_id>")
@@ -243,6 +250,14 @@ def send_draft(draft_id: str):
 
     if draft.status not in ("proposed", "edited"):
         return _err("invalid_state", "This draft is not ready to send.", 409)
+
+    # Block send while unfilled placeholders remain.
+    if placeholders_remaining(draft.body or ""):
+        return _err(
+            "placeholders_remaining",
+            "Fill in the highlighted [brackets] before sending.",
+            409,
+        )
 
     existing = (
         db.session.query(PendingSend)

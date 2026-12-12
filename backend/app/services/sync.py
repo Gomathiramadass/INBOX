@@ -6,6 +6,7 @@ No tokens, codes or secrets are ever logged.
 from __future__ import annotations
 
 import base64
+import re
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -248,6 +249,33 @@ def _store_message(app, account: Account, raw: dict, user_id: str) -> Message | 
     body = _gmail_body(payload)
     excerpt = body[:BODY_EXCERPT_CHARS] if body else snippet[:BODY_EXCERPT_CHARS]
 
+    # ---------- v2 signal capture ----------
+    list_unsubscribe = bool(_header(headers, "List-Unsubscribe"))
+    precedence = _header(headers, "Precedence").lower()
+    precedence_bulk = precedence in ("bulk", "junk", "list")
+    auto_submitted = _header(headers, "Auto-Submitted").lower() != ""
+    noreply_sender = bool(
+        re.search(r"noreply|no-reply|no_reply|account-security|noreply@", from_email, re.I)
+        or "accounts.google.com" in from_email.lower()
+    )
+    has_calendar_invite = any(
+        (p.get("mimeType") or "").startswith("text/calendar")
+        or "calendar" in (p.get("filename") or "").lower()
+        for p in payload.get("parts", []) or []
+    ) or "text/calendar" in (payload.get("mimeType") or "").lower()
+
+    # user_in_to: does the user's address appear in the To header?
+    user_email = ""
+    try:
+        from app.models import User
+        _u = db.session.get(User, user_id)
+        if _u:
+            user_email = _u.email.lower()
+    except Exception:
+        user_email = ""
+    to_value = _header(headers, "To").lower()
+    user_in_to = bool(user_email and user_email in to_value)
+
     internal_ms = raw.get("internalDate")
     received_at = None
     if internal_ms:
@@ -271,6 +299,20 @@ def _store_message(app, account: Account, raw: dict, user_id: str) -> Message | 
         db.session.add(thread)
         db.session.flush()
 
+    # Thread context signals.
+    thread_msgs = (
+        db.session.query(Message)
+        .filter(Message.thread_id == thread.id, Message.id != None)  # noqa: E711
+        .all()
+    )
+    thread_message_count = len(thread_msgs) + 1
+    user_replied_before = any(
+        m.from_email.lower() == user_email for m in thread_msgs if user_email
+    )
+    # Last message (by received_at) sender.
+    last_msg = max(thread_msgs, key=lambda m: m.received_at or m.created_at) if thread_msgs else None
+    user_sent_last = bool(last_msg and last_msg.from_email.lower() == user_email) if last_msg else False
+
     message = Message(
         thread_id=thread.id,
         user_id=user_id,
@@ -282,11 +324,20 @@ def _store_message(app, account: Account, raw: dict, user_id: str) -> Message | 
         body_excerpt=excerpt,
         received_at=received_at or datetime.now(timezone.utc),
         archived=False,
+        list_unsubscribe=list_unsubscribe,
+        precedence_bulk=precedence_bulk,
+        auto_submitted=auto_submitted,
+        noreply_sender=noreply_sender,
+        has_calendar_invite=has_calendar_invite,
+        user_in_to=user_in_to,
+        thread_message_count=thread_message_count,
+        user_replied_before=user_replied_before,
+        user_sent_last=user_sent_last,
     )
     db.session.add(message)
     db.session.flush()
 
-    # Triage through the existing cache + budget; falls back to mock + logs
+    # Triage through rules first, then AI; falls back to mock + logs
     # when the Gemini budget is exhausted.
     try:
         triage_message(message, user_id)

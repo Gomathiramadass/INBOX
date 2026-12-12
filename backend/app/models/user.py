@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import uuid
-from sqlalchemy import String, Boolean, DateTime, Enum, ForeignKey, Integer
+from sqlalchemy import String, Boolean, DateTime, Enum, ForeignKey, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.extensions import db
 
@@ -64,6 +64,8 @@ class Settings(db.Model):
     active_account_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True
     )
+    # Knowledge profile for the v2 draft prompt (JSON text).
+    knowledge_profile: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="settings")
 
@@ -77,4 +79,5 @@ class Settings(db.Model):
             "reduce_motion": self.reduce_motion,
             "followup_days": self.followup_days,
             "active_account_id": self.active_account_id,
+            "knowledge_profile": self.knowledge_profile,
         }

@@ -93,6 +93,25 @@ class Message(db.Model):
     asks: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     deadline: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
+    # ---------- v2 triage signals (captured at sync) ----------
+    list_unsubscribe: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    precedence_bulk: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    auto_submitted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    noreply_sender: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    has_calendar_invite: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    user_in_to: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    thread_message_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    user_replied_before: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    user_sent_last: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    # ---------- v2 triage AI output ----------
+    key_facts: Mapped[str | None] = mapped_column(Text, nullable=True)
+    needs_reply: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    sender_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    reason: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    source: Mapped[str | None] = mapped_column(String(10), nullable=True)  # "rule" | "ai"
+    clean_body: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     thread = relationship("Thread", back_populates="messages")
     user = relationship("User", back_populates="messages")
     drafts: Mapped[list["Draft"]] = relationship(back_populates="message", cascade="all, delete-orphan")
@@ -111,10 +130,14 @@ class Message(db.Model):
             "body_excerpt": self.body_excerpt,
             "category": self.category,
             "confidence": self.confidence,
-            "received_at": self.received_at.isoformat() if self.received_at else None,
-            "archived": self.archived,
-            "snoozed_until": self.snoozed_until.isoformat() if self.snoozed_until else None,
+            "needs_reply": self.needs_reply,
+            "sender_type": self.sender_type,
+            "reason": self.reason,
+            "source": self.source,
             "summary": self.summary,
             "asks": self.asks,
             "deadline": self.deadline,
+            "received_at": self.received_at.isoformat() if self.received_at else None,
+            "archived": self.archived,
+            "snoozed_until": self.snoozed_until.isoformat() if self.snoozed_until else None,
         }
