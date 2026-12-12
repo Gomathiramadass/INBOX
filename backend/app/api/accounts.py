@@ -140,6 +140,13 @@ def callback_google():
         account.token_expiry = datetime.now(timezone.utc) + timedelta(seconds=int(expires_in))
     account.status = "connected"
     db.session.add(account)
+
+    # Make the newly connected account active so the inbox immediately shows
+    # its mail instead of the seeded demo account.
+    settings = db.session.query(Settings).filter_by(user_id=user_id).first()
+    if settings is not None:
+        settings.active_account_id = account.id
+
     db.session.commit()
 
     log_action(

@@ -217,7 +217,7 @@ def test_callback_stores_encrypted_tokens_and_creates_account(app, client, monke
 
     with app.app_context():
         from app.extensions import db
-        from app.models import Account
+        from app.models import Account, Settings
 
         account = (
             db.session.query(Account)
@@ -225,6 +225,8 @@ def test_callback_stores_encrypted_tokens_and_creates_account(app, client, monke
             .first()
         )
         assert account is not None
+        settings = db.session.query(Settings).filter_by(user_id=user_row.id).first()
+        assert settings.active_account_id == account.id
         # Tokens are encrypted: ciphertext differs from plaintext.
         assert account.token_enc != "access-token-alice"
         assert account.refresh_token_enc != "refresh-token-alice"
