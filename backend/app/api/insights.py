@@ -8,7 +8,8 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from ..extensions import db
-from ..models import ActivityLog, Draft, Message, Reminder, Settings
+from ..models import ActivityLog, Draft, Label, Message, Reminder, Settings
+from ..services.triage import CAT_NAMES
 from ..services.digest import build_digest_payload
 
 bp = Blueprint("insights", __name__)
@@ -143,6 +144,140 @@ def get_insights():
 def get_digest():
     user_id = get_jwt_identity()
     return jsonify(build_digest_payload(user_id)), 200
+
+
+@bp.get("/accuracy")
+@jwt_required()
+def get_accuracy():
+    """Accuracy metrics from user's corrections (Settings -> Train data).
+
+    Compares user's labeled lanes against the AI's original classification
+    (source='ai') to compute per-lane precision/recall, urgent recall,
+    confident-mail accuracy, and needs_review %.
+    """
+    user_id = get_jwt_identity()
+
+    try:
+        rng = int(request.args.get("range", 30))
+    except (TypeError, ValueError):
+        rng = 30
+    if rng not in (7, 30):
+        rng = 30
+
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(days=rng)
+
+    # Get user's labels in the time range
+    labels = (
+        db.session.query(Label, Message)
+        .join(Message, Label.message_id == Message.id)
+        .filter(Label.user_id == user_id)
+        .filter(Label.source == "correct")
+        .all()
+    )
+
+    if not labels:
+        return (
+            jsonify(
+                {
+                    "total": 0,
+                    "accuracy": 0.0,
+                    "urgent_recall": 0.0,
+                    "confident_accuracy": 0.0,
+                    "needs_review_pct": 0.0,
+                    "lane_metrics": {
+                        "urgent": {"precision": 0.0, "recall": 0.0, "f1": 0.0, "support": 0},
+                        "needs_reply": {"precision": 0.0, "recall": 0.0, "f1": 0.0, "support": 0},
+                        "fyi": {"precision": 0.0, "recall": 0.0, "f1": 0.0, "support": 0},
+                        "newsletter": {"precision": 0.0, "recall": 0.0, "f1": 0.0, "support": 0},
+                        "low": {"precision": 0.0, "recall": 0.0, "f1": 0.0, "support": 0},
+                    },
+                    "confusion": {},
+                    "recent_labels": [],
+                }
+            ),
+            200,
+        )
+
+    # Build comparison: user's label (gold) vs AI's original category
+    results = []
+    for label, msg in labels:
+        gold = label.lane
+        predicted = msg.category if msg.category is not None else 1
+        conf = msg.confidence if msg.confidence is not None else 0.0
+        needs_review = bool(msg.needs_review)
+        results.append(
+            {
+                "id": label.message_id,
+                "gold": gold,
+                "predicted": predicted,
+                "confidence": conf,
+                "needs_review": needs_review,
+                "from_name": msg.from_name,
+                "from_email": msg.from_email,
+                "subject": msg.thread.subject if msg.thread else "",
+            }
+        )
+
+    total = len(results)
+    correct = sum(1 for r in results if r["gold"] == r["predicted"])
+    accuracy = correct / total if total > 0 else 0.0
+
+    # Per-lane metrics
+    lane_metrics = {}
+    for lane in range(5):
+        lane_name = CAT_NAMES[lane]
+        tp = sum(1 for r in results if r["gold"] == lane and r["predicted"] == lane)
+        fp = sum(1 for r in results if r["gold"] != lane and r["predicted"] == lane)
+        fn = sum(1 for r in results if r["gold"] == lane and r["predicted"] != lane)
+        support = sum(1 for r in results if r["gold"] == lane)
+        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+        recall = tp / support if support > 0 else 0.0
+        lane_metrics[lane_name] = {
+            "precision": round(precision, 3),
+            "recall": round(recall, 3),
+            "f1": round(2 * precision * recall / (precision + recall), 3) if (precision + recall) > 0 else 0.0,
+            "support": support,
+        }
+
+    urgent_recall = lane_metrics["urgent"]["recall"]
+
+    # Confident-mail accuracy (confidence >= 0.6)
+    confident = [r for r in results if r["confidence"] >= 0.6]
+    confident_correct = sum(1 for r in confident if r["gold"] == r["predicted"])
+    confident_accuracy = confident_correct / len(confident) if confident else 0.0
+
+    # Needs review %
+    needs_review_count = sum(1 for r in results if r["needs_review"])
+    needs_review_pct = needs_review_count / total if total > 0 else 0.0
+
+    # Confusion matrix
+    confusion = {}
+    for gold in range(5):
+        confusion[CAT_NAMES[gold]] = {}
+        for pred in range(5):
+            confusion[CAT_NAMES[gold]][CAT_NAMES[pred]] = sum(
+                1 for r in results if r["gold"] == gold and r["predicted"] == pred
+            )
+
+    # Recent labels (last 10)
+    recent = sorted(results, key=lambda r: r["id"], reverse=True)[:10]
+
+    return (
+        jsonify(
+            {
+                "total": total,
+                "accuracy": round(accuracy, 3),
+                "urgent_recall": round(urgent_recall, 3),
+                "confident_accuracy": round(confident_accuracy, 3),
+                "needs_review_pct": round(needs_review_pct, 3),
+                "lane_metrics": lane_metrics,
+                "confusion": confusion,
+                "recent_labels": recent,
+            }
+        ),
+        200,
+    )
 
 
 @bp.get("/reminders")
