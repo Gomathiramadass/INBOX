@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+from datetime import timedelta
+
 from dotenv import load_dotenv
 
 # Load .env from the backend directory so `flask` and `python -m app` work.
@@ -54,6 +56,9 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     JWT_TOKEN_LOCATION = ["cookies"]
+    # Long enough that the Google account chooser / consent screen cannot
+    # outlive the InboxPilot session mid-OAuth (the callback needs the cookie).
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=12)
     JWT_COOKIE_SECURE = False
     JWT_COOKIE_SAMESITE = "Lax"
     JWT_ACCESS_COOKIE_PATH = "/api/v1/"
