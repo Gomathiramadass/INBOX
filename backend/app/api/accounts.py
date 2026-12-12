@@ -1,0 +1,291 @@
+"""Accounts blueprint — multi-account OAuth (step 5).
+
+Endpoints:
+  GET    /accounts/connect/google      -> Google consent URL
+  GET    /accounts/callback/google    -> OAuth callback (redirects to app)
+  GET    /accounts                    -> list accounts for the user
+  POST   /accounts/<id>/activate      -> switch the active account
+  POST   /accounts/<id>/sync          -> kick off a sync job
+  GET    /jobs/<id>                   -> {state, percent}
+  DELETE /accounts/<id>               -> revoke + delete one account's data
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from flask import Blueprint, current_app, jsonify, redirect, request
+from flask_jwt_extended import get_jwt_identity, jwt_required
+from sqlalchemy import delete, func
+
+from ..extensions import db, scheduler
+from ..models import (
+    Account,
+    ActivityLog,
+    AiTriageCache,
+    CalendarEvent,
+    Draft,
+    Message,
+    Outbox,
+    PendingSend,
+    Reminder,
+    Settings,
+    SlotProposal,
+    Task,
+    Thread,
+)
+from ..schemas.accounts import (
+    AccountOut,
+    ConnectResponse,
+    JobResponse,
+    SyncResponse,
+)
+from ..services.audit import log_action
+from app.services.encryption import decrypt_token, encrypt_token
+from app.services.oauth import authorization_url, exchange_code, revoke, userinfo
+from app.jobs.sync import SYNC_JOBS, sync_account_job
+
+bp = Blueprint("accounts", __name__)
+
+# OAuth CSRF states: user_id -> state (single-process dev server).
+CONNECT_STATES: dict[str, str] = {}
+
+
+def _err(code: str, message: str, status: int = 400):
+    return jsonify({"error": {"code": code, "message": message}}), status
+
+
+def _account_for_user(user_id: str, account_id: str) -> Account | None:
+    return (
+        db.session.query(Account)
+        .filter(Account.id == account_id, Account.user_id == user_id)
+        .first()
+    )
+
+
+@bp.get("/accounts/connect/google")
+@jwt_required()
+def connect_google():
+    user_id = get_jwt_identity()
+    if not current_app.config.get("GOOGLE_CLIENT_ID"):
+        return _err("not_configured", "Google OAuth is not configured.", 503)
+    state = str(uuid.uuid4())
+    CONNECT_STATES[user_id] = state
+    auth_url = authorization_url(state)
+    log_action(user_id, "oauth_connect_started", "google")
+    return (
+        jsonify(ConnectResponse(auth_url=auth_url, state=state).model_dump()),
+        200,
+    )
+
+
+@bp.get("/accounts/callback/google")
+@jwt_required()
+def callback_google():
+    user_id = get_jwt_identity()
+    state = request.args.get("state")
+    code = request.args.get("code")
+    error = request.args.get("error")
+    frontend = current_app.config.get("FRONTEND_ORIGIN", "/")
+    if error:
+        log_action(user_id, "oauth_cancelled", f"google: {error}")
+        return redirect(f"{frontend}?google_error={error}")
+    expected = CONNECT_STATES.pop(user_id, None)
+    if not state or state != expected:
+        return _err("invalid_state", "OAuth state mismatch. Please reconnect.", 400)
+    if not code:
+        return _err("invalid_request", "Missing authorization code.", 400)
+
+    try:
+        token = exchange_code(code, state)
+        profile = userinfo(token["access_token"])
+    except Exception as exc:  # never leak tokens or secrets
+        log_action(user_id, "oauth_callback_failed", f"google: {type(exc).__name__}")
+        return _err("oauth_failed", "Could not complete Google sign-in.", 400)
+
+    email = profile.get("email") or ""
+
+    account = (
+        db.session.query(Account)
+        .filter(Account.user_id == user_id, Account.provider == "google", Account.email == email)
+        .first()
+    )
+    is_new = account is None
+    if account is None:
+        account = Account(
+            user_id=user_id,
+            provider="google",
+            email=email,
+            status="connected",
+        )
+        db.session.add(account)
+        db.session.flush()
+
+    account.token_enc = encrypt_token(token["access_token"])
+    if token.get("refresh_token"):
+        account.refresh_token_enc = encrypt_token(token["refresh_token"])
+    account.scopes = token.get("scope") or "https://www.googleapis.com/auth/gmail.readonly"
+    expires_in = token.get("expires_in")
+    if expires_in:
+        account.token_expiry = datetime.now(timezone.utc) + timedelta(seconds=int(expires_in))
+    account.status = "connected"
+    db.session.add(account)
+    db.session.commit()
+
+    log_action(
+        user_id,
+        "oauth_connected",
+        f"google account {email} (new={is_new})",
+        approved_by_user=True,
+    )
+
+    # Kick off the first sync in the background.
+    try:
+        job_id = f"sync:{uuid.uuid4()}"
+        SYNC_JOBS[job_id] = {"state": "queued", "percent": 0, "error": None}
+        app = current_app._get_current_object()
+        if scheduler.running:
+            scheduler.add_job(
+                sync_account_job,
+                "date",
+                args=[app, user_id, account.id, job_id],
+                id=job_id,
+                replace_existing=True,
+            )
+        else:
+            sync_account_job(app, user_id, account.id, job_id)
+    except Exception as exc:  # sync failure must not break the connect flow
+        log_action(user_id, "sync_schedule_failed", f"account {account.id}: {type(exc).__name__}")
+
+    return redirect(f"{frontend}?google_connected=1")
+
+
+@bp.get("/accounts")
+@jwt_required()
+def list_accounts():
+    user_id = get_jwt_identity()
+    accounts = (
+        db.session.query(Account)
+        .filter(Account.user_id == user_id)
+        .order_by(Account.created_at.desc())
+        .all()
+    )
+    out = []
+    for account in accounts:
+        message_count = (
+            db.session.query(func.count(Message.id))
+            .filter(Message.account_id == account.id)
+            .scalar()
+        )
+        out.append(
+            AccountOut(
+                id=account.id,
+                provider=account.provider,
+                email=account.email,
+                status=account.status,
+                scopes=account.scopes,
+                last_sync=account.last_sync.isoformat() if account.last_sync else None,
+                auto_sync=account.auto_sync,
+                message_count=message_count or 0,
+                is_google=account.provider == "google",
+            ).model_dump()
+        )
+    return jsonify({"accounts": out}), 200
+
+
+@bp.post("/accounts/<string:account_id>/activate")
+@jwt_required()
+def activate_account(account_id: str):
+    user_id = get_jwt_identity()
+    account = _account_for_user(user_id, account_id)
+    if not account:
+        return _err("not_found", "Account not found.", 404)
+
+    settings = db.session.get(Settings, user_id)
+    if settings is None:
+        settings = Settings(user_id=user_id)
+        db.session.add(settings)
+        db.session.flush()
+    settings.active_account_id = account.id
+    db.session.add(settings)
+    db.session.commit()
+
+    log_action(user_id, "account_activated", f"account {account_id}")
+    return jsonify({"active_account_id": account.id}), 200
+
+
+@bp.post("/accounts/<string:account_id>/sync")
+@jwt_required()
+def sync_account_endpoint(account_id: str):
+    user_id = get_jwt_identity()
+    account = _account_for_user(user_id, account_id)
+    if not account:
+        return _err("not_found", "Account not found.", 404)
+    if account.provider != "google":
+        return _err("not_google_account", "Only Google accounts can be synced.", 400)
+
+    app = current_app._get_current_object()
+    job_id = schedule_sync(app, user_id, account_id)
+    return SyncResponse(job_id=job_id).model_dump(), 200
+
+
+@bp.get("/jobs/<string:job_id>")
+@jwt_required()
+def get_job_status(job_id: str):
+    job = SYNC_JOBS.get(job_id)
+    if not job:
+        return _err("not_found", "Job not found.", 404)
+    return (
+        JobResponse(
+            state=job["state"], percent=job["percent"], error=job.get("error")
+        ).model_dump(),
+        200,
+    )
+
+
+@bp.delete("/accounts/<string:account_id>")
+@jwt_required()
+def delete_account(account_id: str):
+    user_id = get_jwt_identity()
+    account = _account_for_user(user_id, account_id)
+    if not account:
+        return _err("not_found", "Account not found.", 404)
+
+    # Revoke the refresh token at Google (best effort).
+    refresh = decrypt_token(account.refresh_token_enc)
+    if refresh:
+        revoke(refresh)
+
+    message_ids = (
+        db.session.query(Message.id).filter(Message.account_id == account_id).all()
+    )
+    message_id_list = [row[0] for row in message_ids]
+    draft_ids = (
+        db.session.query(Draft.id).filter(Draft.account_id == account_id).all()
+    )
+    draft_id_list = [row[0] for row in draft_ids]
+
+    # Children first, then parents.
+    if message_id_list:
+        db.session.execute(delete(Reminder).where(Reminder.message_id.in_(message_id_list)))
+        db.session.execute(delete(SlotProposal).where(SlotProposal.message_id.in_(message_id_list)))
+        db.session.execute(delete(AiTriageCache).where(AiTriageCache.message_id.in_(message_id_list)))
+        db.session.execute(delete(Message).where(Message.id.in_(message_id_list)))
+    if draft_id_list:
+        db.session.execute(delete(PendingSend).where(PendingSend.draft_id.in_(draft_id_list)))
+        db.session.execute(delete(Outbox).where(Outbox.draft_id.in_(draft_id_list)))
+        db.session.execute(delete(Draft).where(Draft.id.in_(draft_id_list)))
+    db.session.execute(delete(Task).where(Task.account_id == account_id))
+    db.session.execute(delete(CalendarEvent).where(CalendarEvent.account_id == account_id))
+    db.session.execute(delete(Thread).where(Thread.account_id == account_id))
+    db.session.execute(delete(Account).where(Account.id == account_id))
+
+    # Clear the active account if it was the one deleted.
+    settings = db.session.get(Settings, user_id)
+    if settings and settings.active_account_id == account_id:
+        settings.active_account_id = None
+        db.session.add(settings)
+
+    db.session.commit()
+    log_action(user_id, "account_deleted", f"account {account_id}", approved_by_user=True)
+    return jsonify({"message": "Account removed."}), 200

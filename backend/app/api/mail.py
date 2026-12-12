@@ -1,0 +1,333 @@
+"""Mail blueprint — list, read, reclassify, archive, snooze, undo, SSE stream."""
+from __future__ import annotations
+
+import json
+import queue
+import threading
+import uuid
+from datetime import datetime, timezone, timedelta
+from flask import Blueprint, jsonify, request, Response, stream_with_context, make_response
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from sqlalchemy import select, func, or_
+
+from ..extensions import db, limiter
+from ..models import Message, Thread, Account, Feedback, Draft
+from ..schemas.mail import (
+    MessageResponse, MailListResponse, ReclassifyRequest,
+    ArchiveResponse, UndoRequest, SnoozeRequest
+)
+from ..services.triage import triage_message
+from ..services.audit import log_action
+from ._scope import active_account_criterion
+
+bp = Blueprint("mail", __name__)
+
+# In-memory undo token store (single-process dev server).
+# token -> {"user_id", "message_id", "action": "archive"|"snooze", "original": dict}
+UNDO_TOKENS: dict[str, dict] = {}
+
+# SSE subscribers: list of queue.Queue objects
+_SSE_SUBSCRIBERS: list[queue.Queue] = []
+_SSE_LOCK = threading.Lock()
+
+
+def _sse_publish(message_dict: dict) -> None:
+    """Publish a new-mail event to all SSE subscribers."""
+    with _SSE_LOCK:
+        dead = []
+        for q in list(_SSE_SUBSCRIBERS):
+            try:
+                q.put_nowait(message_dict)
+            except queue.Full:
+                dead.append(q)
+        for q in dead:
+            try:
+                _SSE_SUBSCRIBERS.remove(q)
+            except ValueError:
+                pass
+
+
+def _user_query(user_id: str):
+    """Base query for messages owned by the user's active account."""
+    q = db.session.query(Message).filter(Message.user_id == user_id)
+    criterion = active_account_criterion(Message, user_id)
+    if criterion is not None:
+        q = q.filter(criterion)
+    return q
+
+
+def _active_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _lane_counts_query(user_id: str, now: datetime):
+    """Return list of 5 lane counts for active (non-archived, non-snoozed-future) messages."""
+    counts = []
+    for cat in range(5):
+        cnt = (
+            _user_query(user_id)
+            .filter(
+                Message.archived.is_(False),
+                Message.category == cat,
+                or_(
+                    Message.snoozed_until.is_(None),
+                    Message.snoozed_until <= now,
+                ),
+            )
+            .count()
+        )
+        counts.append(cnt or 0)
+    return counts
+
+
+def _map_message(msg: Message) -> dict:
+    return MessageResponse.model_validate(msg, from_attributes=True).model_dump(mode="json")
+
+
+@bp.get("/mail")
+@jwt_required()
+def list_mail():
+    user_id = get_jwt_identity()
+    lane = request.args.get("lane", type=int)
+    cursor = request.args.get("cursor")
+
+    now = _active_now()
+    q = _user_query(user_id).filter(Message.archived.is_(False))
+    q = q.filter(
+        or_(Message.snoozed_until.is_(None), Message.snoozed_until <= now)
+    )
+
+    if lane is not None:
+        q = q.filter(Message.category == lane)
+
+    q = q.order_by(Message.received_at.desc())
+
+    if cursor:
+        try:
+            cursor_time = datetime.fromisoformat(cursor)
+            q = q.filter(Message.received_at < cursor_time)
+        except ValueError:
+            pass
+
+    per_page = 50
+    messages = q.limit(per_page).all()
+
+    lane_counts = _lane_counts_query(user_id, now)
+
+    next_cursor = None
+    if len(messages) == per_page:
+        next_cursor = messages[-1].received_at.isoformat()
+
+    return jsonify(
+        MailListResponse(
+            messages=[_map_message(m) for m in messages],
+            lane_counts=lane_counts,
+            cursor=next_cursor,
+        ).model_dump()
+    ), 200
+
+
+@bp.get("/mail/<string:message_id>")
+@jwt_required()
+def get_mail(message_id: str):
+    user_id = get_jwt_identity()
+    msg = _user_query(user_id).filter(Message.id == message_id).first()
+    if not msg:
+        return _err("not_found", "Message not found.", 404)
+
+    # Auto-triage if not yet categorized
+    if msg.confidence is None:
+        result = triage_message(msg, user_id)
+        msg.category = result["category"]
+        msg.confidence = result["confidence"]
+        db.session.add(msg)
+        db.session.commit()
+
+    data = _map_message(msg)
+    latest_draft = (
+        db.session.query(Draft)
+        .filter(Draft.message_id == msg.id, Draft.user_id == user_id)
+        .order_by(Draft.created_at.desc())
+        .first()
+    )
+    data["draft_id"] = latest_draft.id if latest_draft else None
+    return jsonify(data)
+
+
+def _err(code: str, message: str, status: int = 400):
+    return make_response(jsonify({"error": {"code": code, "message": message}}), status)
+
+
+@bp.post("/mail/<string:message_id>/reclassify")
+@jwt_required()
+@limiter.limit("30 per minute")
+def reclassify(message_id: str):
+    user_id = get_jwt_identity()
+    msg = _user_query(user_id).filter(Message.id == message_id).first()
+    if not msg:
+        return _err("not_found", "Message not found.", 404)
+
+    try:
+        data = ReclassifyRequest(**request.get_json(force=True) or {})
+    except Exception as exc:
+        return _err("invalid_request", str(exc) or "Invalid request body.", 400)
+
+    old_category = msg.category
+    msg.category = data.category
+    db.session.add(msg)
+
+    feedback = Feedback(
+        user_id=user_id,
+        target_type="message",
+        target_id=message_id,
+        rating=data.category,
+    )
+    db.session.add(feedback)
+    db.session.commit()
+
+    log_action(
+        user_id, "reclassify",
+        f"message {message_id}: category {old_category} -> {data.category}",
+    )
+
+    return jsonify(
+        {"message": "Reclassified.", "category": data.category}
+    ), 200
+
+
+@bp.post("/mail/<string:message_id>/archive")
+@jwt_required()
+def archive(message_id: str):
+    user_id = get_jwt_identity()
+    msg = _user_query(user_id).filter(Message.id == message_id).first()
+    if not msg:
+        return _err("not_found", "Message not found.", 404)
+
+    msg.archived = True
+    db.session.add(msg)
+    db.session.commit()
+
+    undo_token = str(uuid.uuid4())
+    UNDO_TOKENS[undo_token] = {
+        "user_id": user_id,
+        "message_id": message_id,
+        "action": "archive",
+        "original": {"archived": False},
+        "created_at": _active_now().isoformat(),
+    }
+
+    log_action(user_id, "archive", f"message {message_id}")
+
+    return jsonify(ArchiveResponse(undo_token=undo_token).model_dump()), 200
+
+
+@bp.post("/mail/<string:message_id>/snooze")
+@jwt_required()
+def snooze(message_id: str):
+    user_id = get_jwt_identity()
+    msg = _user_query(user_id).filter(Message.id == message_id).first()
+    if not msg:
+        return _err("not_found", "Message not found.", 404)
+
+    try:
+        data = SnoozeRequest(**request.get_json(force=True) or {})
+    except Exception as exc:
+        return _err("invalid_request", str(exc) or "Invalid request body.", 400)
+
+    until = datetime.fromisoformat(data.until)
+    original_snoozed = msg.snoozed_until
+    msg.snoozed_until = until
+    db.session.add(msg)
+    db.session.commit()
+
+    undo_token = str(uuid.uuid4())
+    UNDO_TOKENS[undo_token] = {
+        "user_id": user_id,
+        "message_id": message_id,
+        "action": "snooze",
+        "original": {"snoozed_until": original_snoozed.isoformat() if original_snoozed else None},
+        "created_at": _active_now().isoformat(),
+    }
+
+    log_action(user_id, "snooze", f"message {message_id} until {data.until}")
+
+    return jsonify(ArchiveResponse(undo_token=undo_token).model_dump()), 200
+
+
+@bp.post("/mail/undo")
+@jwt_required()
+def undo():
+    user_id = get_jwt_identity()
+    try:
+        data = UndoRequest(**request.get_json(force=True) or {})
+    except Exception as exc:
+        return _err("invalid_request", str(exc) or "Invalid request body.", 400)
+
+    token = data.undo_token
+    record = UNDO_TOKENS.get(token)
+    if not record:
+        return _err("invalid_token", "Undo token not found or already used.", 404)
+
+    if record["user_id"] != user_id:
+        return _err("not_found", "Message not found.", 404)
+
+    # Token expires after 8 seconds
+    created = datetime.fromisoformat(record["created_at"])
+    if _active_now() - created > timedelta(seconds=8):
+        del UNDO_TOKENS[token]
+        return _err("window_closed", "The 8 second undo window has closed.", 409)
+
+    msg = _user_query(user_id).filter(Message.id == record["message_id"]).first()
+    if not msg:
+        del UNDO_TOKENS[token]
+        return _err("not_found", "Message not found.", 404)
+
+    # Restore original state
+    for field, value in record["original"].items():
+        if field == "snoozed_until":
+            msg.snoozed_until = datetime.fromisoformat(value) if value else None
+        else:
+            setattr(msg, field, value)
+    db.session.add(msg)
+    db.session.commit()
+
+    del UNDO_TOKENS[token]
+
+    log_action(user_id, "undo", f"message {record['message_id']}: {record['action']} undone")
+
+    return jsonify({"message": "Undone."}), 200
+
+
+@bp.get("/mail/stream")
+@jwt_required()
+def mail_stream():
+    user_id = get_jwt_identity()
+
+    def event_stream():
+        q: queue.Queue = queue.Queue(maxsize=100)
+        with _SSE_LOCK:
+            _SSE_SUBSCRIBERS.append(q)
+
+        try:
+            # Initial connected event
+            yield f"data: {json.dumps({'type': 'connected'})}\n\n"
+
+            while True:
+                try:
+                    item = q.get(timeout=25)
+                    yield f"data: {json.dumps(item)}\n\n"
+                except queue.Empty:
+                    yield f": heartbeat\n\n"
+        finally:
+            with _SSE_LOCK:
+                if q in _SSE_SUBSCRIBERS:
+                    _SSE_SUBSCRIBERS.remove(q)
+
+    return Response(
+        stream_with_context(event_stream()),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+__all__ = ["bp", "_sse_publish"]

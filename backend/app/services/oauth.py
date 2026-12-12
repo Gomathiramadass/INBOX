@@ -1,0 +1,90 @@
+"""Google OAuth 2.0 code flow (authlib).
+
+Only ``gmail.readonly`` is requested up front. The ``gmail.send`` scope is added
+later, only when the user turns on sending for a Google account.
+"""
+from __future__ import annotations
+
+from authlib.integrations.requests_client import OAuth2Session
+from flask import current_app
+
+GOOGLE_AUTH_URI = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
+GOOGLE_REVOKE_URI = "https://oauth2.googleapis.com/revoke"
+GOOGLE_USERINFO_URI = "https://www.googleapis.com/oauth2/v2/userinfo"
+
+READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
+
+
+def _client_config() -> tuple[str, str, str]:
+    return (
+        current_app.config.get("GOOGLE_CLIENT_ID", ""),
+        current_app.config.get("GOOGLE_CLIENT_SECRET", ""),
+        current_app.config.get("GOOGLE_REDIRECT_URI", ""),
+    )
+
+
+def _flow(
+    redirect_uri: str | None = None,
+    scope: str = READONLY_SCOPE,
+    state: str | None = None,
+) -> OAuth2Session:
+    client_id, client_secret, redirect_uri_default = _client_config()
+    return OAuth2Session(
+        client_id=client_id,
+        client_secret=client_secret,
+        scope=scope,
+        redirect_uri=redirect_uri or redirect_uri_default,
+        state=state,
+    )
+
+
+def authorization_url(state: str) -> str:
+    """Return the Google consent URL for the given CSRF state."""
+    session = _flow(scope=READONLY_SCOPE, state=state)
+    uri, _ = session.create_authorization_url(
+        GOOGLE_AUTH_URI,
+        access_type="offline",
+        prompt="consent",
+        include_granted_scopes="true",
+    )
+    return uri
+
+
+def exchange_code(code: str, state: str | None = None) -> dict:
+    """Exchange an authorization code for tokens. Returns the token dict."""
+    session = _flow(scope=READONLY_SCOPE, state=state)
+    token = session.fetch_token(
+        GOOGLE_TOKEN_URI,
+        code=code,
+        authorization_response=None,
+    )
+    return dict(token)
+
+
+def userinfo(access_token: str) -> dict:
+    """Fetch the authenticated user's profile from Google."""
+    session = OAuth2Session(token={"access_token": access_token})
+    resp = session.get(GOOGLE_USERINFO_URI)
+    resp.raise_for_status()
+    return resp.json()
+
+
+def revoke(token: str) -> None:
+    """Best-effort token revocation at Google. Failures are ignored."""
+    try:
+        client_id, client_secret, _ = _client_config()
+        session = OAuth2Session(client_id=client_id, client_secret=client_secret)
+        session.post(
+            GOOGLE_REVOKE_URI,
+            data={"token": token},
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+    except Exception:
+        pass
+
+
+def add_send_scope() -> str:
+    """Scope string used when upgrading an account to send."""
+    return f"{READONLY_SCOPE} {SEND_SCOPE}"

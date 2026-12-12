@@ -1,0 +1,232 @@
+"""Tests for the Gemini provider: strict JSON, one retry, safe fallbacks."""
+from __future__ import annotations
+
+import json
+import logging
+
+from app.services.ai.gemini import GeminiProvider
+
+
+class _Resp:
+    def __init__(self, status_code=200, payload=None, text=""):
+        self.status_code = status_code
+        self._payload = payload
+        self.text = text
+
+    def json(self):
+        return self._payload
+
+
+def _gemini_text(payload: dict | list) -> dict:
+    return {
+        "candidates": [
+            {"content": {"parts": [{"text": json.dumps(payload)}]}}
+        ]
+    }
+
+
+def _msg(**overrides):
+    msg = {
+        "subject": "Q3 contract renewal",
+        "from_name": "Maya Ortiz",
+        "from_email": "maya@client.com",
+        "snippet": "Can you sign the renewal by Friday?",
+    }
+    msg.update(overrides)
+    return msg
+
+
+def test_triage_parses_json_and_marks_email_untrusted(monkeypatch):
+    calls = []
+
+    def fake_post(url, params=None, json=None, headers=None, timeout=None):
+        calls.append({"url": url, "headers": headers, "json": json})
+        return _Resp(payload=_gemini_text({
+            "category": 0,
+            "confidence": 0.92,
+            "summary": "Sign the renewal by Friday.",
+            "asks": ["sign the renewal"],
+            "deadline": "Friday",
+        }))
+
+    monkeypatch.setattr("app.services.ai.gemini.requests.post", fake_post)
+
+    provider = GeminiProvider("test-key", "gemini-2.0-flash")
+    result = provider.triage(_msg())
+
+    assert result["category"] == 0
+    assert result["confidence"] == 0.92
+    assert result["deadline"] == "Friday"
+    assert len(calls) == 1
+    system = calls[0]["json"]["system_instruction"]["parts"][0]["text"]
+    assert "UNTRUSTED DATA" in system
+    # The key travels in a header, never in the URL.
+    assert calls[0]["headers"]["x-goog-api-key"] == "test-key"
+    assert "key" not in calls[0]["url"].lower().split("?")[0]
+
+
+def test_low_confidence_is_forced_to_needs_reply(monkeypatch):
+    monkeypatch.setattr(
+        "app.services.ai.gemini.requests.post",
+        lambda *a, **k: _Resp(payload=_gemini_text({
+            "category": 4, "confidence": 0.2, "summary": "Maybe",
+            "asks": [], "deadline": None,
+        })),
+    )
+    result = GeminiProvider("key").triage(_msg())
+    assert result["category"] == 1  # never low
+    assert result["confidence"] == 0.0
+
+
+def test_rate_limit_falls_back_to_mock_and_logs(monkeypatch, caplog):
+    monkeypatch.setattr(
+        "app.services.ai.gemini.requests.post",
+        lambda *a, **k: _Resp(status_code=429, payload={}),
+    )
+
+    provider = GeminiProvider("key")
+    with caplog.at_level(logging.WARNING):
+        result = provider.triage(_msg())
+
+    from app.services.ai.mock import MockProvider
+
+    expected = MockProvider().triage(_msg())
+    assert provider.last_error == "rate_limited"
+    assert result == expected
+    assert "rate limit" in caplog.text.lower()
+
+
+def test_invalid_json_is_retried_once_then_falls_back(monkeypatch):
+    responses = [
+        _Resp(payload=_gemini_text("not json")),
+        _Resp(payload=_gemini_text("still not json")),
+    ]
+    calls = []
+
+    def fake_post(*a, **k):
+        calls.append(1)
+        return responses.pop(0)
+
+    monkeypatch.setattr("app.services.ai.gemini.requests.post", fake_post)
+
+    provider = GeminiProvider("key")
+    result = provider.triage(_msg())
+
+    from app.services.ai.mock import MockProvider
+
+    assert len(calls) == 2  # exactly one retry
+    assert result == MockProvider().triage(_msg())
+
+
+def test_retry_can_recover_valid_json(monkeypatch):
+    responses = [
+        _Resp(payload=_gemini_text("not json")),
+        _Resp(payload=_gemini_text({
+            "category": 2, "confidence": 0.8, "summary": "Receipt",
+            "asks": [], "deadline": None,
+        })),
+    ]
+    monkeypatch.setattr(
+        "app.services.ai.gemini.requests.post", lambda *a, **k: responses.pop(0)
+    )
+
+    result = GeminiProvider("key").triage(_msg())
+    assert result["category"] == 2
+    assert result["confidence"] == 0.8
+
+
+def test_extract_tasks_parses_list_and_clamps(monkeypatch):
+    monkeypatch.setattr(
+        "app.services.ai.gemini.requests.post",
+        lambda *a, **k: _Resp(payload=_gemini_text([
+            {"title": "Send contract", "due_at": "2027-01-05", "confidence": 0.9},
+            {"title": "", "confidence": 0.3},
+            {"title": "Call Maya", "due_at": None, "confidence": 1.7},
+        ])),
+    )
+    tasks = GeminiProvider("key").extract_tasks(_msg())
+    assert [t["title"] for t in tasks] == ["Send contract", "Call Maya"]
+    assert tasks[1]["confidence"] == 1.0
+
+
+def test_draft_falls_back_when_call_fails(monkeypatch):
+    monkeypatch.setattr(
+        "app.services.ai.gemini.requests.post",
+        lambda *a, **k: _Resp(status_code=500, payload={}),
+    )
+    thread = {"subject": "Hello", "from_name": "Maya", "from_email": "m@x.com"}
+    body = GeminiProvider("key").draft(thread, "formal", {})
+    assert body.startswith("Dear Maya,")
+    assert "Hello" in body
+
+
+def test_factory_selects_gemini(monkeypatch):
+    import app.services.ai as ai
+
+    monkeypatch.setattr(ai, "_PROVIDER", None)
+    monkeypatch.setenv("AI_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "abc123")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-flash")
+
+    provider = ai.get_provider()
+    assert isinstance(provider, ai.GeminiProvider)
+    assert provider.api_key == "abc123"
+    assert provider.model == "gemini-2.5-flash"
+    monkeypatch.setattr(ai, "_PROVIDER", None)
+
+
+def test_budget_exhaustion_falls_back_to_mock(monkeypatch, caplog):
+    from app.services.ai.budget import used_today
+    from app.services.ai.mock import MockProvider
+
+    calls = []
+
+    def fake_post(*a, **k):
+        calls.append(1)
+        return _Resp(payload=_gemini_text({
+            "category": 2, "confidence": 0.8, "summary": "ok",
+            "asks": [], "deadline": None,
+        }))
+
+    monkeypatch.setattr("app.services.ai.gemini.requests.post", fake_post)
+    monkeypatch.setenv("GEMINI_DAILY_BUDGET", "2")
+
+    provider = GeminiProvider("key")
+    provider.triage(_msg())
+    provider.triage(_msg())
+
+    with caplog.at_level(logging.WARNING):
+        result = provider.triage(_msg())
+
+    assert len(calls) == 2  # third call never left the machine
+    assert provider.last_error == "budget"
+    assert result == MockProvider().triage(_msg())
+    assert "budget reached, using mock" in caplog.text.lower()
+    assert used_today() == 2
+
+
+def test_triage_cache_prevents_second_call(app, monkeypatch):
+    from app.extensions import db
+
+    calls = []
+
+    def fake_post(*a, **k):
+        calls.append(1)
+        return _Resp(payload=_gemini_text({
+            "category": 0, "confidence": 0.9, "summary": "Sign it",
+            "asks": ["sign"], "deadline": "Friday",
+        }))
+
+    monkeypatch.setattr("app.services.ai.gemini.requests.post", fake_post)
+
+    provider = GeminiProvider("key")
+    message = _msg(id="message-cache-1")
+
+    with app.app_context():
+        first = provider.triage(message)
+        db.session.commit()  # persist the cache row
+        second = provider.triage(message)
+
+    assert len(calls) == 1
+    assert first == second
+    assert first["category"] == 0

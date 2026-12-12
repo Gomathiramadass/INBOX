@@ -1,0 +1,293 @@
+"""Step 3 tests: draft creation, editing, approval gate, 8s undo, outbox, isolation."""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from argon2 import PasswordHasher
+from sqlalchemy import select
+
+ALICE = "alice_drafts@example.com"
+BOB = "bob_drafts@example.com"
+
+
+def _create_user(app, email):
+    from app.extensions import db
+    from app.models import Account, Settings, User
+
+    with app.app_context():
+        user = User(
+            email=email,
+            name=email.split("@")[0],
+            password_hash=PasswordHasher().hash("password123"),
+        )
+        db.session.add(user)
+        db.session.flush()
+        db.session.add(Settings(user_id=user.id, access_level="read_draft"))
+        db.session.add(
+            Account(user_id=user.id, provider="demo", email=email, status="active")
+        )
+        db.session.commit()
+        return user.id
+
+
+def _seed_demo(app, email):
+    with app.app_context():
+        from app.cli import seed_database
+
+        seed_database(email)
+
+
+def _set_level(app, email, level):
+    from app.extensions import db
+    from app.models import Settings, User
+
+    with app.app_context():
+        user = db.session.execute(select(User).filter_by(email=email)).scalar_one()
+        settings = db.session.get(Settings, user.id)
+        settings.access_level = level
+        db.session.commit()
+
+
+def _login(client, email, password="password123"):
+    resp = client.post(
+        "/api/v1/auth/login", json={"email": email, "password": password}
+    )
+    assert resp.status_code == 200, resp.get_json()
+    cookie_parts = []
+    csrf = None
+    for c in resp.headers.getlist("Set-Cookie"):
+        parts = c.split(";")[0].split("=", 1)
+        if len(parts) == 2:
+            name, value = parts
+            cookie_parts.append(f"{name}={value}")
+            if name == "csrf_access_token":
+                csrf = value
+    headers = {"Cookie": "; ".join(cookie_parts)}
+    if csrf:
+        headers["X-CSRF-TOKEN"] = csrf
+    return headers
+
+
+def _first_message_id(client, headers):
+    resp = client.get("/api/v1/mail", headers=headers)
+    assert resp.status_code == 200, resp.get_json()
+    return resp.get_json()["messages"][0]["id"]
+
+
+def _create_draft(client, headers, message_id, style="default"):
+    resp = client.post(
+        f"/api/v1/mail/{message_id}/drafts",
+        json={"style": style},
+        headers=headers,
+    )
+    assert resp.status_code == 202, resp.get_json()
+    return resp.get_json()["draft_id"]
+
+
+def _setup_alice(app, client, level="read_draft"):
+    _seed_demo(app, ALICE)
+    _set_level(app, ALICE, level)
+    headers = _login(client, ALICE)
+    message_id = _first_message_id(client, headers)
+    return headers, message_id
+
+
+def _outbox_rows(app):
+    from app.extensions import db
+    from app.models import Outbox
+
+    with app.app_context():
+        return db.session.execute(select(Outbox)).scalars().all()
+
+
+def _utc(value):
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+# ── Draft creation + polling ──────────────────────────────────────────
+
+def test_create_draft_returns_202_and_polls_to_proposed(app, client):
+    headers, message_id = _setup_alice(app, client)
+
+    resp = client.post(
+        f"/api/v1/mail/{message_id}/drafts",
+        json={"style": "short"},
+        headers=headers,
+    )
+    assert resp.status_code == 202, resp.get_json()
+    draft_id = resp.get_json()["draft_id"]
+    assert draft_id
+
+    resp = client.get(f"/api/v1/drafts/{draft_id}", headers=headers)
+    assert resp.status_code == 200, resp.get_json()
+    draft = resp.get_json()
+    assert draft["status"] == "proposed"
+    assert draft["body"]
+    assert "Hi" in draft["body"]
+    assert draft["message_id"] == message_id
+
+    # GET /mail/<id> surfaces the current draft id.
+    resp = client.get(f"/api/v1/mail/{message_id}", headers=headers)
+    assert resp.status_code == 200, resp.get_json()
+    assert resp.get_json()["draft_id"] == draft_id
+
+
+def test_patch_draft_saves_user_edits(app, client):
+    headers, message_id = _setup_alice(app, client)
+    draft_id = _create_draft(client, headers, message_id)
+
+    resp = client.patch(
+        f"/api/v1/drafts/{draft_id}",
+        json={"body": "Hi Maya,\n\nSigned copy goes out Thursday.\n\nBest,\nSam"},
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.get_json()
+    draft = resp.get_json()
+    assert draft["status"] == "edited"
+    assert draft["version"] == 2
+    assert "Signed copy goes out Thursday" in draft["body"]
+
+    resp = client.get(f"/api/v1/drafts/{draft_id}", headers=headers)
+    assert resp.get_json()["body"] == draft["body"]
+
+
+# ── Approval gate ─────────────────────────────────────────────────────
+
+def test_create_draft_forbidden_for_read_only(app, client):
+    headers, message_id = _setup_alice(app, client, level="read_only")
+    resp = client.post(
+        f"/api/v1/mail/{message_id}/drafts",
+        json={"style": "default"},
+        headers=headers,
+    )
+    assert resp.status_code == 403, resp.get_json()
+    assert resp.get_json()["error"]["code"] == "access_denied"
+
+
+@pytest.mark.parametrize("level", ["read_only", "read_draft"])
+def test_send_forbidden_below_read_draft_send(app, client, level):
+    headers, message_id = _setup_alice(app, client)
+    draft_id = _create_draft(client, headers, message_id)
+
+    _set_level(app, ALICE, level)
+    resp = client.post(f"/api/v1/drafts/{draft_id}/send", headers=headers)
+    assert resp.status_code == 403, resp.get_json()
+    assert resp.get_json()["error"]["code"] == "access_denied"
+
+
+# ── Send + undo ───────────────────────────────────────────────────────
+
+def test_send_returns_8s_window_and_undo_cancels(app, client):
+    from app.extensions import db
+    from app.jobs import send_pending
+    from app.models import Draft, PendingSend
+
+    headers, message_id = _setup_alice(app, client, level="read_draft_send")
+    draft_id = _create_draft(client, headers, message_id)
+
+    before = datetime.now(timezone.utc)
+    resp = client.post(f"/api/v1/drafts/{draft_id}/send", headers=headers)
+    assert resp.status_code == 200, resp.get_json()
+    data = resp.get_json()
+    assert data["undo_token"]
+    send_at = datetime.fromisoformat(data["send_at"])
+    assert 6 <= (send_at - before).total_seconds() <= 10
+
+    with app.app_context():
+        pending = db.session.get(PendingSend, data["undo_token"])
+        assert pending is not None and not pending.cancelled
+        assert db.session.get(Draft, draft_id).status == "queued"
+
+    resp = client.post(f"/api/v1/drafts/{draft_id}/undo", headers=headers)
+    assert resp.status_code == 200, resp.get_json()
+
+    with app.app_context():
+        assert db.session.get(PendingSend, data["undo_token"]).cancelled is True
+        assert db.session.get(Draft, draft_id).status == "edited"
+
+    # The delayed job must respect `cancelled` and not write to the outbox.
+    send_pending(app, data["undo_token"])
+    assert _outbox_rows(app) == []
+
+
+def test_send_job_does_not_fire_before_deadline(app, client):
+    from app.extensions import db
+    from app.jobs import send_pending
+    from app.models import Draft
+
+    headers, message_id = _setup_alice(app, client, level="read_draft_send")
+    draft_id = _create_draft(client, headers, message_id)
+    resp = client.post(f"/api/v1/drafts/{draft_id}/send", headers=headers)
+    pending_id = resp.get_json()["undo_token"]
+
+    send_pending(app, pending_id)
+
+    assert _outbox_rows(app) == []
+    with app.app_context():
+        assert db.session.get(Draft, draft_id).status == "queued"
+
+
+def test_undo_after_deadline_fails_then_job_sends(app, client):
+    from app.extensions import db
+    from app.jobs import send_pending
+    from app.models import ActivityLog, Draft, Outbox, PendingSend
+
+    headers, message_id = _setup_alice(app, client, level="read_draft_send")
+    draft_id = _create_draft(client, headers, message_id)
+    resp = client.post(f"/api/v1/drafts/{draft_id}/send", headers=headers)
+    pending_id = resp.get_json()["undo_token"]
+
+    with app.app_context():
+        pending = db.session.get(PendingSend, pending_id)
+        pending.send_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        db.session.commit()
+
+    resp = client.post(f"/api/v1/drafts/{draft_id}/undo", headers=headers)
+    assert resp.status_code == 409, resp.get_json()
+    assert resp.get_json()["error"]["code"] == "window_closed"
+
+    send_pending(app, pending_id)
+
+    rows = _outbox_rows(app)
+    assert len(rows) == 1
+    outbox = rows[0]
+    assert outbox.to == "maya@client.com"
+    assert outbox.subject == "Re: Q3 contract renewal"
+    assert outbox.body
+
+    with app.app_context():
+        assert db.session.get(Draft, draft_id).status == "sent"
+        audit = db.session.execute(
+            select(ActivityLog).filter_by(user_id=outbox.user_id, action="send")
+        ).scalars().all()
+        assert len(audit) == 1
+        assert audit[0].approved_by_user == 1
+
+
+# ── Isolation ─────────────────────────────────────────────────────────
+
+def test_draft_isolation_returns_404(app, client):
+    headers_a, message_id = _setup_alice(app, client, level="read_draft_send")
+    draft_id = _create_draft(client, headers_a, message_id)
+
+    _create_user(app, BOB)
+    _set_level(app, BOB, "read_draft_send")
+    client_b = app.test_client()
+    headers_b = _login(client_b, BOB)
+
+    requests = [
+        ("get", f"/api/v1/drafts/{draft_id}", None),
+        ("patch", f"/api/v1/drafts/{draft_id}", {"body": "hijack"}),
+        ("post", f"/api/v1/drafts/{draft_id}/send", None),
+        ("post", f"/api/v1/drafts/{draft_id}/undo", None),
+        ("post", f"/api/v1/mail/{message_id}/drafts", {"style": "default"}),
+    ]
+    for method, path, body in requests:
+        call = getattr(client_b, method)
+        resp = call(path, json=body, headers=headers_b) if body is not None else call(
+            path, headers=headers_b
+        )
+        assert resp.status_code == 404, (
+            f"{method.upper()} {path}: {resp.status_code} {resp.get_json()}"
+        )
