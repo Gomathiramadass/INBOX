@@ -171,8 +171,10 @@ def test_callback_state_mismatch_is_rejected(app, client):
         "/api/v1/accounts/callback/google?state=wrong-state&code=abc",
         headers=headers,
     )
-    assert resp.status_code == 400, resp.get_json()
-    assert resp.get_json()["error"]["code"] == "invalid_state"
+    # A stale/forged state must not be exchanged; the browser is sent back
+    # to the app with an error instead of a raw JSON 400.
+    assert resp.status_code == 302
+    assert "google_error=state_expired" in resp.headers["Location"]
 
 
 def test_callback_stores_encrypted_tokens_and_creates_account(app, client, monkeypatch):

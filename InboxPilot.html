@@ -1358,6 +1358,14 @@ async function boot() {
   setDemo(false);
   await loadAuthConfig();
   const params = new URLSearchParams(location.search);
+  const gerr = params.get("google_error");
+  if (gerr) {
+    try { history.replaceState(null, "", location.pathname + location.hash); } catch (_) {}
+    const msg = gerr === "access_denied"
+      ? "Google sign-in was cancelled."
+      : "Gmail connection expired or didn't finish. Click Connect Gmail to try again.";
+    setTimeout(() => toast(msg, 0, 4500), 500);
+  }
   const ok = await whoami();
   if (ok) {
     mount();

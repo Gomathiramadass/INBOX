@@ -97,7 +97,7 @@ def callback_google():
             "oauth_state_mismatch",
             f"google: expected={expected}, got={state}",
         )
-        return _err("invalid_state", "OAuth state mismatch. Please reconnect.", 400)
+        return redirect(f"{frontend}?google_error=state_expired")
     if not code:
         return _err("invalid_request", "Missing authorization code.", 400)
 
