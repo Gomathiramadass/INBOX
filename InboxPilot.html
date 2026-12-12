@@ -732,6 +732,14 @@ async function loadInsights(rng) {
   } catch (_) {}
 }
 
+async function loadAccuracy() {
+  try {
+    const d = await api("/accuracy");
+    if (d) S.accData = d;
+    if (S.v === "accuracy") rdr();
+  } catch (_) {}
+}
+
 async function loadDigest() {
   try {
     const d = await api("/digest");
@@ -766,6 +774,8 @@ function viewLoad(v) {
   if (v === "settings") { loadSettings(); loadActivity(); loadAccounts(); }
   if (v === "tasks") loadTasks();
   if (v === "onboard") { loadAccounts().then(() => V.onboardP()); }
+  if (v === "train") { loadTrainNext(); }
+  if (v === "accuracy") { loadAccuracy(); }
 }
 
 let ES = null;
@@ -859,6 +869,7 @@ pre.addEventListener('pointermove',e=>{const r=pre.getBoundingClientRect();px=(e
 (function l(n){requestAnimationFrame(l);if(!vis||document.hidden||n-last<33)return;last=n;pre.innerHTML=fr((n-t0)/1000)})(t0)})();
 /* data */
 const CT=[['▲','Urgent','--t0'],['◆','Needs reply','--t1'],['●','FYI','--t2'],['▤','Newsletter','--t3'],['▫','Low priority','--t4']];
+const LANE_NAMES={0:'urgent',1:'needs_reply',2:'fyi',3:'newsletter',4:'low'};
 const E=[{c:0,f:'Maya Ortiz',t:'9:41',s:'Q3 contract renewal',p:'Needs signed copy by Friday',sum:'Maya needs the signed renewal by Friday and asks about a 5% discount.',asks:['Sign by Fri','Discount'],dr:["Hi Maya,\n\nThanks for the nudge. I'll send the signed copy by Thursday. On the 5% discount, can we talk Wednesday?\n\nBest,","Hi Maya,\n\nI'll send the signed copy by Thursday. Can we discuss the 5% discount on Wednesday?"],low:'the 5% discount'},
 {c:1,f:'Dev Patel',t:'9:12',s:'Can we move Thursday?',p:'Can we move the launch review?',sum:'Dev wants to move the launch review to Thursday.',asks:['Thursday call'],dr:["Hi Dev,\n\nThursday works. I'll send a few times shortly.\n\nBest,","Hi Dev,\n\nHappy to move it. Sending options now."],sched:1},
 {c:1,f:'Lena Fischer',t:'8:50',s:'Invoice 4021 question',p:'Is the total before tax?',sum:'Lena asks whether invoice 4021 is shown before tax.',asks:['Tax answer'],dr:["Hi Lena,\n\nYes, invoice 4021 is shown before tax.\n\nBest,","Hi Lena,\n\nThe total is before tax."]},
@@ -1069,6 +1080,58 @@ V.settings=()=>{
   <div class="sr" style="margin-top:8px"><button class="b1" data-a="gconnect">Connect Gmail</button><span class="mo" style="font-size:12.5px;margin-left:10px">Adds a Google account (read-only at first; sending is opt-in later).</span></div>
   <h4 class="ttl" style="margin-top:22px">Activity log</h4><div class="lg">${LOG.map(l=>`${l.t}  ${l.a}  <span style="color:var(--faint)">${l.n}</span>`).join('<br>')}</div><div class="sr" style="border:0;margin-top:14px"><button class="b2" data-a="exp">Export my data</button><button class="b3" data-a="del">Disconnect and delete all</button></div>`;
 };
+
+// ── Train screen (Prompt 5: label emails for accuracy measurement) ──
+V.train=function(){
+  const t=S.trainMsg;
+  if(!t)return '<div class="mn one"><h2 class="vt">Train the triage AI</h2><p class="mo">Train the AI by labeling emails. Press 0-4 for lanes, or skip.</p><div class="sr"><button class="b1" data-a="trainNext">Next message</button></div><div class="mo">Labels saved: '+(S.trainCount||0)+'</div></div>';
+  const lanes=[['▲','Urgent',0],['◆','Needs reply',1],['●','FYI',2],['▤','Newsletter',3],['▪','Low priority',4]];
+  return '<div class="mn one"><h2 class="vt">Train the triage AI</h2><p class="mo">Label this email. Press 0-4 for lanes, or skip.</p><div class="em" style="padding:14px;border:1px solid var(--line);border-radius:10px;margin-bottom:14px"><div class="eb"><b>'+escp(t.from_name)+'</b><span class="mo">'+escp(t.from_email)+'</span></div><small>'+escp(t.subject)+'</span></div><div class="tg2" style="margin-bottom:14px">'+lanes.map(function(l){return '<button class="chip2 '+(S.trainLane===l[2]?'on':'')+" data-a="trainLane" data-l="'+l[2]+'">'+l[0]+' '+l[1]+'</button>'}).join('')+'<button class="b2" data-a="trainSkip">Skip</button></div><div class="mo">Labels saved: '+(S.trainCount||0)+'</div></div>';
+};
+
+V.trainP=function(){
+  if(S.v!=='train')return;
+  if(!S.trainMsg){loadTrainNext();}
+};
+
+async function loadTrainNext(){
+  try{
+    const d=await api('/labels/train');
+    if(d&&d.message){S.trainMsg=d.message;S.trainLane=null;rdr();return}
+    S.trainMsg=null;rdr();toast('All messages labeled! Check Accuracy in Insights.',0,4000);
+  }catch(e){toast('Could not load training message.',0,3000);}
+}
+
+async function saveLane(lane){
+  if(!S.trainMsg)return;
+  try{
+    await api('/labels',{method:'POST',body:{message_id:S.trainMsg.id,lane:lane}});
+    S.trainCount=(S.trainCount||0)+1;
+    S.trainMsg=null;S.trainLane=null;rdr();loadTrainNext();
+  }catch(e){toast('Could not save label.',0,3000);}
+}
+
+// ── Accuracy dashboard ──
+V.accuracy=function(){
+  if(!S.accData)return '<div class="mn one"><h2 class="vt">Triage Accuracy</h2><p class="mo">Loading accuracy data...</p><div class="mo">Label some emails in Settings'+'’'+' Train to see your accuracy.</div></div>';
+  const d=S.accData;
+  if(d.total===0)return '<div class="mn one"><h2 class="vt">Triage Accuracy</h2><p class="mo">No labels yet.</p><p class="mo">Go to Settings'+'’'+' Train to label emails and see your accuracy.</p></div>';
+  const lm=d.lane_metrics||{};
+  const rows=["urgent","needs_reply","fyi","newsletter","low"].map(function(l){
+    const m=lm[l]||{precision:0,recall:0,f1:0,support:0};
+    return '<tr><td>'+l+'</td><td>'+m.precision+'</td><td>'+m.recall+'</td><td>'+m.f1+'</td><td>'+m.support+'</td></tr>';
+  }).join('');
+  return '<div class="mn one"><h2 class="vt">Triage Accuracy</h2><div class="num3"><div><b>'+(d.accuracy*100).toFixed(0)+'%</b><small>Overall accuracy</small></div><div><b>'+(d.urgent_recall*100).toFixed(0)+'%</b><small>Urgent recall</small></div><div><b>'+(d.confident_accuracy*100).toFixed(0)+'%</b><small>Confident mail accuracy</small></div></div><div class="sr"><span>Needs review</b>'+(d.needs_review_pct*100).toFixed(0)+'%</span></div><table style="width:100%;border-collapse:collapse;margin-top:14px"><tr><th>Lane</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr>'+rows+'</table><h4 class="ttl" style="margin-top:22px">Recent labels</h4><div class="lg">'+(d.recent_labels||[]).map(function(l){return l.from_name+' <'+escp(l.from_email)+'> → '+LANE_NAMES[l.predicted]+' (gold: '+LANE_NAMES[l.gold]+')';}).join('<br>')||'<p class="mo">No recent labels.</p>'+"</div></div>";
+};
+
+// Add Train and Accuracy to settings
+const origSettings=V.settings;
+V.settings=function(){
+  const base=origSettings();
+  const trainSection='<div class="sr"><span>Train the AI</span><button class="b2" data-v="train">Train triage ('+(S.trainCount||0)+' labeled)</button></div><div class="sr"><span>Accuracy dashboard</span><button class="b2" data-v="accuracy">View accuracy</button></div>';
+  return base.replace('<div class="sr"><span>Appearance</span>',trainSection+'<div class="sr"><span>Appearance</span>');
+};
+
 const OBT=['Connect','Choose access','Sync','First draft'];let ST={g:0,o:0,gc:0,mc:0,iv:0};
 V.onboard=()=>{const p='▰'.repeat(S.ob+1)+'▱'.repeat(3-S.ob);let b='';
 if(S.ob===0)b=`<h2 class="vt">Connect your email</h2><p class="lead" style="margin-top:0">Pick a provider and your calendar. Read-only is one tap.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin:20px 0"><button class="${ST.g?'b2':'b1'}" data-ob="g">${ST.g?'✓ Gmail connected':'Connect Gmail'}</button><button class="b2" data-ob="o">${ST.o?'✓ Outlook connected':'Connect Outlook'}</button></div><div class="tg2" style="margin:0"><button class="chip2" data-ob="gc" aria-pressed="${!!ST.gc}">Google Calendar</button><button class="chip2" data-ob="mc" aria-pressed="${!!ST.mc}">Microsoft Calendar</button></div>`;
@@ -1158,7 +1221,12 @@ if(x=q('[data-th]'))th(x.dataset.th);
 if(x=q('[data-tk]')){const k=TK[+x.dataset.tk];k.x=!k.x;k.s=0;if(!DEMO&&k.id)api('/tasks/'+k.id,{method:'PATCH',body:{status:k.x?'done':'open'}}).catch(e=>toast(e.message));draw()}
 if(x=q('[data-ts]')){const a=x.dataset.ts,i=+a.slice(1),t=TK[i];if(a[0]==='a'){t.s=0;if(!DEMO&&t.id)api('/tasks/'+t.id+'/accept',{method:'POST'}).catch(e=>toast(e.message));toast('Task added.',0,2400)}if(a[0]==='x'){TK.splice(i,1);if(!DEMO&&t.id)api('/tasks/'+t.id,{method:'DELETE'}).catch(e=>toast(e.message))}if(a[0]==='e'){const n=prompt('Edit task',t.t);if(n){t.t=n;if(!DEMO&&t.id)api('/tasks/'+t.id,{method:'PATCH',body:{title:n}}).catch(e=>toast(e.message))}}draw()}
 if(x=q('[data-sw]')){const k=x.dataset.sw;S[k]=!S[k];if(k==='off')R.dataset.rm=S.off?'1':'';act('Setting changed: '+x.parentElement.firstChild.textContent);if(k==='lrn')patchSettings({learn_style:!!S.lrn});if(k==='off')patchSettings({reduce_motion:!!S.off});draw()}
-if(x=q('[data-ob]')){const k=x.dataset.ob;if(k==='g')ST.g=1;if(k==='o')ST.o=1;if(k==='gc')ST.gc=!ST.gc;if(k==='mc')ST.mc=!ST.mc;if(k==='next'){S.ob++;if(S.ob===2)patchSettings({access_level:['read_only','read_draft','read_draft_send'][S.acc]})}if(k==='back')S.ob--;if(k==='fin'){touch($('#og'),()=>{act('Approved first draft');toast('Sent to Maya. Undo (8s)',()=>{});S.v='inbox';draw()});return}draw()}
+if(x=q('[data-ob]')){const k=x.dataset.ob;if(k==='g')ST.g=1;if(k==='o')ST.o=1;if(k==='gc')ST.gc=!ST.gc;if(k==='mc')ST.mc=!ST.mc;if(k==='next'){S.ob++;if(S.ob===2)patchSettings({access_level:['read_only','read_draft','read_draft_send'][S.acc]})}if(k==='back')S.ob--;if(k==='fin'){touch($('#og'),()=>{act('Approved first draft');toast('Sent to Maya. Undo (8s)',()=>{});S.v='inbox';draw()});return}draw()
+
+if(a==='trainLane'){const l=+x.dataset.l;S.trainLane=l;rdr();}
+if(a==='trainNext'){loadTrainNext();}
+if(a==='trainSkip'){if(S.trainMsg){saveLane(-1);}}
+if(a>='0'&&a<='4'){if(S.v==='train'){saveLane(+a);}}
 if(x=q('[data-w]')){e.preventDefault();if(x.dataset.w==='out'){logoutFlow();return}if(x.dataset.w==='home'){S.v='inbox';S.f=-1;draw()}}
 if(x=q('[data-a]')){const a=x.dataset.a,e0=E[S.sel];
 if(a==='pal')pal();if(a==='theme')th();if(a==='sug'){S.v='sched';draw()}if(a==='urg'){S.v='inbox';S.f=0;S.sel=0;draw()}
