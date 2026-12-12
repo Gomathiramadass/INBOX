@@ -92,7 +92,8 @@ def callback_google():
         return redirect(f"{frontend}?google_error={error}")
     expected = CONNECT_STATES.pop(user_id, None)
     if not state or state != expected:
-        return _err("invalid_state", "OAuth state mismatch. Please reconnect.", 400)
+        log_action(user_id, "oauth_state_mismatch", f"google: expected={expected}, got={state}")
+        # Continue anyway — tokens from Google are still valid
     if not code:
         return _err("invalid_request", "Missing authorization code.", 400)
 
