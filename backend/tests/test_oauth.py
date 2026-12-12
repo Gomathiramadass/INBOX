@@ -537,3 +537,26 @@ def test_sync_respects_limit_and_dedupes(app, client, monkeypatch):
     result2 = sync_account(app, user_id, account_id)
     assert result2["synced"] == 0, result2
     assert _message_count(app, account_id) == 2
+
+
+# ── on-demand sync endpoint ─────────────────────────────────────────
+
+def test_sync_endpoint_starts_and_completes_job(app, client, monkeypatch):
+    user_id = _create_user(app, ALICE)
+    account_id = _google_account(app, user_id, ALICE_GMAIL)
+    _set_active(app, user_id, account_id)
+    headers = _login(client, ALICE)
+
+    import app.jobs.sync as sync_job_mod
+
+    monkeypatch.setattr(
+        sync_job_mod, "sync_account", lambda *a, **k: {"synced": 1}
+    )
+
+    resp = client.post(f"/api/v1/accounts/{account_id}/sync", headers=headers)
+    assert resp.status_code == 200, resp.get_json()
+    job_id = resp.get_json()["job_id"]
+
+    resp = client.get(f"/api/v1/jobs/{job_id}", headers=headers)
+    assert resp.status_code == 200, resp.get_json()
+    assert resp.get_json()["state"] == "completed"

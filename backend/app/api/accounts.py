@@ -18,7 +18,7 @@ from flask import Blueprint, current_app, jsonify, redirect, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from sqlalchemy import delete, func
 
-from ..extensions import db, scheduler
+from ..extensions import db
 from ..models import (
     Account,
     ActivityLog,
@@ -43,7 +43,7 @@ from ..schemas.accounts import (
 from ..services.audit import log_action
 from app.services.encryption import decrypt_token, encrypt_token
 from app.services.oauth import authorization_url, exchange_code, gmail_profile, revoke
-from app.jobs.sync import SYNC_JOBS, sync_account_job
+from app.jobs.sync import SYNC_JOBS, schedule_sync
 
 bp = Blueprint("accounts", __name__)
 
@@ -158,19 +158,8 @@ def callback_google():
 
     # Kick off the first sync in the background.
     try:
-        job_id = f"sync:{uuid.uuid4()}"
-        SYNC_JOBS[job_id] = {"state": "queued", "percent": 0, "error": None}
         app = current_app._get_current_object()
-        if scheduler.running:
-            scheduler.add_job(
-                sync_account_job,
-                "date",
-                args=[app, user_id, account.id, job_id],
-                id=job_id,
-                replace_existing=True,
-            )
-        else:
-            sync_account_job(app, user_id, account.id, job_id)
+        schedule_sync(app, user_id, account.id)
     except Exception as exc:  # sync failure must not break the connect flow
         log_action(user_id, "sync_schedule_failed", f"account {account.id}: {type(exc).__name__}")
 
