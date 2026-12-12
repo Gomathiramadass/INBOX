@@ -80,10 +80,17 @@ class MockProvider(AIProvider):
         to = thread.get("from_name", "there")
         subject = thread.get("subject", "")
         user_name = str(context.get("user_name") or "").strip()
+        subject_ref = f' about "{subject}"' if subject else ""
+
         openings = {
             "default": f"Hi {to},\n\n",
             "short": f"Hi {to},\n\n",
             "formal": f"Dear {to},\n\n",
+        }
+        bodies = {
+            "default": f"Thanks for your email{subject_ref}. I'll get back to you soon.",
+            "short": f"Got your email{subject_ref}. Replying shortly.",
+            "formal": f"Thank you for your email{subject_ref}. I'll respond shortly.",
         }
         closes = {
             "default": "Thanks,",
@@ -91,14 +98,12 @@ class MockProvider(AIProvider):
             "formal": "Kind regards,",
         }
         body = openings.get(style, openings["default"])
-        body += f"Thanks for your email about \"{subject}\". I'll get back to you shortly."
+        body += bodies.get(style, bodies["default"])
         close = closes.get(style, closes["default"])
         if close:
             body += f"\n\n{close}"
-            if user_name:
-                body += f"\n{user_name}"
-        elif user_name:
-            body += f"\n\n{user_name}"
+        if user_name:
+            body += f"\n{user_name}"
         return body
 
     def extract_tasks(self, msg: dict) -> list[dict]:

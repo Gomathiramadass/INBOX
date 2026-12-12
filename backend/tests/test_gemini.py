@@ -187,6 +187,37 @@ def test_mock_draft_without_name_does_not_invent_one():
     assert "Sam" not in body
 
 
+def test_mock_short_draft_is_genuinely_short_and_natural():
+    from app.services.ai.mock import MockProvider
+
+    provider = MockProvider()
+    thread = {"subject": "Easy self-care you can start today", "from_name": "Reader"}
+    short = provider.draft(thread, "short", {"user_name": "Kothaa"})
+    default = provider.draft(thread, "default", {"user_name": "Kothaa"})
+
+    # Short is meaningfully shorter than default.
+    assert len(short) < len(default)
+    # Natural, simple sign-off with the user's name.
+    assert short.rstrip().endswith("Kothaa")
+    assert "get back to you shortly" not in short
+    assert "Sam" not in short
+
+
+def test_mock_regenerate_cycles_through_styles():
+    from app.services.ai.mock import MockProvider
+
+    provider = MockProvider()
+    thread = {"subject": "Hello", "from_name": "Maya"}
+    styles = ["default", "short", "formal", "default"]
+    bodies = [provider.draft(thread, s, {"user_name": "Kothaa"}) for s in styles]
+
+    # Cycling returns to default content after formal.
+    assert bodies[0] == bodies[3]
+    # Each style is distinct.
+    assert bodies[0] != bodies[1] != bodies[2]
+    assert all("Sam" not in b for b in bodies)
+
+
 def test_factory_selects_gemini(monkeypatch):
     import app.services.ai as ai
 
