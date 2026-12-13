@@ -54,7 +54,7 @@ class Config:
     # How many messages to fetch on each sync.
     SYNC_LIMIT = _get("SYNC_LIMIT", "20")
     # How often the background job refreshes connected inboxes (minutes).
-    SYNC_INTERVAL_MINUTES = _get("SYNC_INTERVAL_MINUTES", "2")
+    SYNC_INTERVAL_MINUTES = _get("SYNC_INTERVAL_MINUTES", "0.5")
 
     SQLALCHEMY_DATABASE_URI = DATABASE_URL
     SQLALCHEMY_TRACK_MODIFICATIONS = False

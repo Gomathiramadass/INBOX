@@ -33,3 +33,4 @@ class JobResponse(BaseModel):
     state: str
     percent: int
     error: str | None = None
+    synced: int = 0

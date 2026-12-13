@@ -283,7 +283,7 @@ def _store_message(app, account: Account, raw: dict, user_id: str) -> Message | 
         return None
 
     already = db.session.query(Message.id).filter_by(
-        provider_message_id=gmail_id, user_id=user_id
+        provider_message_id=gmail_id
     ).first()
     if already:
         return None

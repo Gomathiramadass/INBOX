@@ -748,20 +748,31 @@ function startPolling() {
   if (startPolling._on) return;
   startPolling._on = true;
   if (!(S.accs || []).length) loadAccounts();
-  setInterval(() => { refreshMail(true); }, 20000);
-  // Nudge the server to fetch Gmail every couple of minutes as a fallback for
-  // environments where SSE is blocked or no background job is running.
+  // Light list refresh every 15 seconds. This is silent: no modal, no page
+  // navigation, no full redraw unless a new message is actually present.
+  setInterval(() => { refreshMail(false); }, 10000);
+  // Trigger sync immediately when polling starts so a newly sent mail is not
+  // left waiting for the first 30-second scheduler tick.
+  setTimeout(() => {
+    const acct = (S.accs || []).find(a => a.is_google && a.status === 'connected');
+    if (acct && signedIn()) {
+      api('/accounts/' + acct.id + '/sync', { method: 'POST', silent: true }).then(d => {
+        if (d && d.job_id) pollJob(d.job_id).then(() => refreshMail(true));
+      }).catch(() => {});
+    }
+  }, 1000);
+  // Nudge Gmail sync every 30 seconds as a fallback for SSE/network delay.
   setInterval(async () => {
     if (!signedIn() || document.hidden) return;
     const acct = (S.accs || []).find(a => a.is_google && a.id === S.activeAcct)
       || (S.accs || []).find(a => a.is_google);
     if (!acct) return;
     try {
-      const d = await api("/accounts/" + acct.id + "/sync", { method: "POST" });
+      const d = await api("/accounts/" + acct.id + "/sync", { method: "POST", silent: true });
       if (d && d.job_id) await pollJob(d.job_id);
       await refreshMail(true);
     } catch (_) {}
-  }, 120000);
+  }, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshMail(true); });
 }
 
@@ -909,7 +920,12 @@ function openStream() {
       try {
         const d = JSON.parse(ev.data);
         const m = d && (d.message || d.mail || d);
-        if (m && (m.id || m.subject)) arrive(mapMsg(m));
+        if (m && (m.id || m.subject)) {
+          arrive(mapMsg(m));
+          // Re-fetch list silently to capture exact category, summary and body
+          // metadata immediately (SSE is only a notification, not the source).
+          refreshMail(true);
+        }
       } catch (_) {}
     };
     ES.onerror = () => {
@@ -1321,6 +1337,7 @@ V.onboardP_tick=()=>{
           $('#sy').textContent='▰▰▰▰▰ 100%';
           $('#sc').textContent=n+' messages synced · '+urg+' urgent';
           const b=$('[data-ob=next]');b&&(b.disabled=false);
+          if (r.synced > 0) toast(r.synced + ' new Gmail message' + (r.synced === 1 ? '' : 's') + ' synced.', 0, 3500);
           loadAccounts();loadMail();
         } else if(r&&r.state==='failed'){
           clearInterval(ST.iv);ST.iv=0;
@@ -1659,6 +1676,19 @@ async function mount() {
 
   await loadAccounts().catch(() => {});
   await bootData().catch(() => {});
+
+  // Real Gmail sync immediately after login/workspace mount. This makes mail
+  // sent from another account appear without waiting for a manual refresh or
+  // the 30-second scheduler fallback.
+  try {
+    const acct = (S.accs || []).find(a => a.is_google && a.status === 'connected');
+    if (acct) {
+      const sync = await api('/accounts/' + acct.id + '/sync', { method: 'POST', silent: true });
+      if (sync && sync.job_id) await pollJob(sync.job_id);
+      await loadMail();
+    }
+  } catch (_) {}
+
   // Remove any stale login overlay left by a delayed submission/animation.
   const staleLogin = document.querySelector('.lgo');
   if (staleLogin) staleLogin.remove();

@@ -253,7 +253,10 @@ def get_job_status(job_id: str):
         return _err("not_found", "Job not found.", 404)
     return (
         JobResponse(
-            state=job["state"], percent=job["percent"], error=job.get("error")
+            state=job["state"],
+            percent=job["percent"],
+            error=job.get("error"),
+            synced=int(job.get("synced", 0)),
         ).model_dump(),
         200,
     )

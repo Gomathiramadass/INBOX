@@ -32,9 +32,9 @@ def sync_account_job(app, user_id: str, account_id: str, job_id: str) -> None:
         try:
             result = sync_account(app, user_id, account_id)
             if result.get("error"):
-                _set(job_id, state="failed", percent=100, error=result["error"])
+                _set(job_id, state="failed", percent=100, error=result["error"], synced=0)
             else:
-                _set(job_id, state="completed", percent=100)
+                _set(job_id, state="completed", percent=100, synced=int(result.get("synced", 0)))
         except Exception as exc:  # never crash the scheduler
             _set(job_id, state="failed", percent=100, error=type(exc).__name__)
 
@@ -85,11 +85,11 @@ def register_scheduler(app) -> None:
     """Register the recurring auto-sync job (only when not testing)."""
     if app.config.get("TESTING"):
         return
-    minutes = int(app.config.get("SYNC_INTERVAL_MINUTES", 2) or 2)
+    minutes = float(app.config.get("SYNC_INTERVAL_MINUTES", 1) or 1)
     scheduler.add_job(
         auto_sync_all,
         "interval",
-        minutes=max(1, minutes),
+        seconds=max(30, int(minutes * 60)),
         args=[app],
         id="auto_sync_all",
         replace_existing=True,
