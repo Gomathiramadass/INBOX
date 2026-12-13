@@ -556,7 +556,14 @@ async function api(path, opts = {}) {
       const e = new Error(msg);
       e.code = (data && data.error && data.error.code) || "http_" + res.status;
       e.status = res.status;
-      if (res.status === 401) { try { ON_AUTH_REQUIRED(e); } catch (_) {} }
+      if (res.status === 401) {
+        // Do not open the login modal for a stale pre-login probe or for
+        // auth/me calls while ME already exists. Only the mount/auth flow
+        // should decide to authenticate the page.
+        if (!signedIn() && path !== '/auth/me') {
+          try { ON_AUTH_REQUIRED(e); } catch (_) {}
+        }
+      }
       throw e;
     }
     DEMO = false;
@@ -1501,14 +1508,20 @@ async function loginFlow(email, password, name, isRegister) {
   }
   const endpoint = isRegister ? "/auth/register" : "/auth/login";
   const body = isRegister ? { name, email, password } : { email, password };
-  try {
-    await api(endpoint, { method: "POST", body: body });
+
+  // Login is a success when the server returns 200/201. Do not throw the
+  // user back to the modal if the immediately-following /auth/me probe is
+  // briefly unavailable or stale. Use the login response as the session.
+  const data = await api(endpoint, { method: "POST", body: body });
+  if (data && data.user) {
+    ME = data;
+    if (data.settings) applySettings(data.settings);
+  } else {
+    // Defensive retry: /auth/me may succeed on the next request.
     const ok = await whoami();
-    if (!ok) throw new Error("Signed in but could not load your profile.");
-    return true;
-  } catch (e) {
-    throw e;
+    if (!ok) throw new Error("Signed in but could not load your profile. Please try again.");
   }
+  return true;
 }
 
 async function logoutFlow() {
@@ -1526,6 +1539,9 @@ async function logoutFlow() {
 
 function fly(x,y,name,done){if(rm()){done();return}const o=document.createElement('div');o.id='to';o.innerHTML=`<div><div class="pl" aria-hidden="true">✈</div><p><span>Welcome aboard, ${escp(name)}.</span></p></div>`;document.body.append(o);o.animate([{clipPath:`circle(0px at ${x}px ${y}px)`},{clipPath:`circle(160% at ${x}px ${y}px)`}],{duration:750,easing:'cubic-bezier(.65,0,.35,1)'}).onfinish=()=>setTimeout(()=>{done();o.animate([{opacity:1},{opacity:0}],{duration:500,fill:'forwards'}).onfinish=()=>o.remove()},1100)}
 function authRequired() {
+  // Once login/register has set ME, authRequired is a no-op. This is the
+  // final guard against stale 401 responses reopening the login modal.
+  if (ME) return;
   try {
   const existing = $('.lgo');
   if (existing) existing.remove();
@@ -1592,27 +1608,20 @@ async function mount() {
   if (ap && !document.body.contains(ap)) document.body.appendChild(ap);
   ws.hidden = false;
   document.body.classList.add("inws");
+
   const u = currentUser();
   $('#avb').textContent = u.name[0].toUpperCase();
   $('#avn').textContent = u.name;
   $('#ave').textContent = u.email;
 
-  // Load accounts first so we can decide: skip onboarding if already connected
-  await loadAccounts();
+  // Auth success is authoritative: never return to login/onboarding because
+  // one optional boot request is temporarily unavailable.
+  S.v = 'inbox';
+  S.f = -1;
+  draw();
 
-  const hasConnectedGoogle = (S.accs || []).some(a => a.is_google && a.status === 'connected');
-  if (!S._done && !hasConnectedGoogle) {
-    S._done = 1;
-    S.v = 'onboard';
-    S.ob = 0;
-    draw();
-  } else {
-    S.v = 'inbox';
-    S.f = -1;
-    draw();
-  }
-
-  await bootData();
+  await loadAccounts().catch(() => {});
+  await bootData().catch(() => {});
   openStream();
   startPolling();
   lab();
@@ -1672,6 +1681,12 @@ async function boot() {
       });
     }
   } else {
+    // A session may be established by login/register even if this one
+    // /auth/me probe is stale. Never remount login UI in that case.
+    if (ME) {
+      await mount();
+      return;
+    }
     const u = currentUser();
     $('#avb').textContent = u.name[0].toUpperCase();
     $('#avn').textContent = u.name;
