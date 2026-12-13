@@ -30,15 +30,15 @@ def _fallback_body(message: Message | None, user_name: str = "") -> str:
     # empty draft or generic placeholder-only text.
     first_line = ""
     if full_body:
-        first_line = " ".join(full_body.split())[:180]
+        first_line = " ".join(full_body.split())[:500]
         if first_line:
-            first_line = f"Regarding: {first_line}"
+            first_line = f"Content received: {first_line}"
 
     return (
         f"Hi {name},\n\n"
-        f"Thanks for your email about {subject}. "
-        "I've received it and will follow up with the details requested.\n\n"
+        f"I've reviewed your email{(' about ' + subject) if subject else ''}.\n\n"
         + (f"{first_line}\n\n" if first_line else "")
+        + f"I'll follow up on the details and next steps above.\n\n"
         + f"Best,\n{signature}"
     )
 

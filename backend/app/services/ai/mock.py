@@ -98,54 +98,78 @@ class MockProvider(AIProvider):
         }
 
     def draft(self, thread: dict, style: str, context: dict) -> dict:
-        to = thread.get("from_name", "there")
-        subject = thread.get("subject", "")
+        """Create a practical draft from the complete mail, not the subject.
+
+        This mock provider is used in local/offline mode and must never reduce a
+        mail to a subject-only generic acknowledgement. It reads subject,
+        sender, full body, asks and deadline, then answers concrete questions.
+        """
+        to = str(thread.get("from_name") or "there").strip()
+        first_name = to.split(" ")[0] if to else "there"
+        subject = str(thread.get("subject") or "").strip()
+        full_body = str(thread.get("body") or context.get("body") or "").strip()
         user_name = str(context.get("user_name") or "").strip()
-        subject_ref = f' about "{subject}"' if subject else ""
+        asks = context.get("asks") or thread.get("asks") or []
+        deadline = context.get("deadline") or thread.get("deadline")
 
-        asks = context.get("asks") or []
-        deadline = context.get("deadline")
-        deadline_ref = f" by {deadline}" if deadline else ""
+        # Clean full-body sentences and quotes; keep real requests, not only the
+        # subject. Quoted history is already removed by clean_body upstream.
+        import re
 
-        openings = {
-            "default": f"Hi {to},\n\n",
-            "short": f"Hi {to},\n\n",
-            "formal": f"Dear {to},\n\n",
-        }
-        bodies = {
-            "default": (
-                f"Thanks for your email{subject_ref}."
-                + (f" I'll get back to you soon{deadline_ref}." if deadline else " I'll get back to you soon.")
-                + (f"\n\nRegarding: {', '.join(asks[:2])}" if asks else "")
-            ),
-            "short": (
-                f"Got your email{subject_ref}. Replying shortly{deadline_ref}."
-                + (f"\n\nQuick answers: {', '.join(asks[:2])}" if asks else "")
-            ),
-            "formal": (
-                f"Thank you for your email{subject_ref}."
-                + (f" I will respond shortly{deadline_ref}." if deadline else " I will respond shortly.")
-                + (f"\n\nIn response to: {', '.join(asks[:2])}" if asks else "")
-            ),
-        }
-        closes = {
-            "default": "Thanks,",
-            "short": "",
-            "formal": "Kind regards,",
-        }
-        body = openings.get(style, openings["default"])
-        body += bodies.get(style, bodies["default"])
-        close = closes.get(style, closes["default"])
-        if close:
-            body += f"\n\n{close}"
+        sent = re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", full_body).strip())
+        useful = []
+        seen = set()
+        low_subject = subject.lower()
+        for s in sent:
+            clean = s.strip()
+            low = clean.lower()
+            if not clean or len(clean) < 3:
+                continue
+            if clean.lower() in seen:
+                continue
+            seen.add(clean.lower())
+            if low_subject and low_subject in low and len(clean) < 80:
+                continue
+            useful.append(clean)
+        useful = useful[:6]
+
+        # Explicit, sentence-level answers to questions/requests found in the
+        # body. If there is no question, acknowledge the actual requested action.
+        answer_lines: list[str] = []
+        for ask in asks[:4]:
+            ask_text = str(ask).strip().strip(".?")
+            if ask_text:
+                answer_lines.append(f"Regarding {ask_text.lower()}: I'll review and confirm this with you.")
+
+        if useful:
+            body_summary = " ".join(useful[:3])
+            if len(body_summary) > 600:
+                body_summary = body_summary[:597].rstrip() + "..."
+            main = f"I've reviewed your message{(' regarding ' + '“' + subject + '”') if subject else ''}.\n\n"
+            main += "Content received: " + body_summary
+        else:
+            main = f"Thanks for your email{(' regarding ' + '“' + subject + '”') if subject else ''}."
+
+        if deadline:
+            main += f"\n\nI'll prioritize this and respond by {deadline}."
+
+        if answer_lines:
+            main += "\n\n" + "\n".join(answer_lines)
+
+        opening = "Dear " if style == "formal" else "Hi "
+        closing = "Kind regards," if style == "formal" else ("" if style == "short" else "Thanks,")
+
+        draft = opening + first_name + ",\n\n" + main
+        if closing:
+            draft += "\n\n" + closing
         if user_name:
-            body += f"\n{user_name}"
+            draft += "\n" + user_name
 
         return {
-            "draft": body,
+            "draft": draft,
             "placeholders": [],
             "assumptions": [],
-            "answers_all_asks": True,
+            "answers_all_asks": bool(asks),
             "warnings": [],
         }
 

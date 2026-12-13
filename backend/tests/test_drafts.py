@@ -231,6 +231,27 @@ def test_send_job_does_not_fire_before_deadline(app, client):
         assert db.session.get(Draft, draft_id).status == "queued"
 
 
+def test_mock_draft_reads_full_body_not_only_subject():
+    from app.services.ai.mock import MockProvider
+
+    provider = MockProvider()
+    result = provider.draft(
+        {
+            "from_name": "Praveen M",
+            "subject": "Hii",
+            "body": "Please prepare 20 animation poses and send the signed file by Friday.",
+            "asks": ["prepare 20 animation poses", "send the signed file"],
+            "deadline": "Friday",
+        },
+        "default",
+        {"user_name": "Kothaa"},
+    )
+    assert "20 animation poses" in result["draft"]
+    assert "signed file" in result["draft"]
+    assert "Friday" in result["draft"]
+    assert result["draft"].rstrip().endswith("Kothaa")
+
+
 def test_fallback_body_signs_with_user_name():
     from types import SimpleNamespace
 
