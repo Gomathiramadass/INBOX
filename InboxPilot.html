@@ -472,6 +472,8 @@ async function refreshCsrf(force) {
     if (fromCookie) { CSRF = fromCookie; return CSRF; }
   }
   CSRF = "";
+  const cookieToken = csrfFromCookie();
+  if (cookieToken) CSRF = cookieToken;
   try {
     const res = await fetch(API_BASE + "/auth/me", {
       credentials: "include",
@@ -506,7 +508,7 @@ async function api(path, opts = {}) {
     const headers = Object.assign({ Accept: "application/json" }, opts.headers || {});
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
     if (mutating) {
-      let token = csrfFromCookie() || CSRF;
+      let token = CSRF || csrfFromCookie();
       if (!token) token = await refreshCsrf(true);
       if (token) headers["X-CSRF-TOKEN"] = token;
     }
@@ -544,9 +546,12 @@ async function api(path, opts = {}) {
       if (mutating && isCsrfFailure(res, data)) {
         if (attempt === 0) {
           await refreshCsrf(true);
-          continue;
+          if (!CSRF) CSRF = csrfFromCookie();
+          if (CSRF) continue;
         }
-        const e = new Error(CSRF_MESSAGE);
+        // Do not expose an internal CSRF message as a generic login error.
+        // If the server has a valid session, keep the request retryable.
+        const e = new Error("The request needs a fresh security token. Please try again.");
         e.code = "csrf_failed";
         e.status = res.status;
         throw e;
@@ -1539,6 +1544,9 @@ async function loginFlow(email, password, name, isRegister) {
   }
   ME = data;
   if (data.settings) applySettings(data.settings);
+  // Login response sets both JWT and csrf cookies. Refresh the frontend
+  // CSRF token before the first Draft/Send mutating request.
+  await refreshCsrf(true).catch(() => {});
   return true;
 }
 
