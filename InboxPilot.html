@@ -1598,6 +1598,7 @@ async function mount() {
   $('#ave').textContent = u.email;
   if (!S._done) { S._done = 1; S.v = 'onboard'; S.ob = 0; draw(); } else { S.v = 'inbox'; S.f = -1; draw(); }
   await bootData();
+  await loadAccounts();
   openStream();
   startPolling();
   lab();
