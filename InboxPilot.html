@@ -634,10 +634,6 @@ const mapTask = t => ({
 
 async function loadMail() {
   S.loading = 1; S.err = ""; draw();
-  if (DEMO) {
-    S.loading = 0; draw();
-    return;
-  }
   try {
     const d = await api("/mail");
     const list = asList(d);
@@ -657,7 +653,7 @@ async function loadMail() {
 /* Fetch the whole mail when the reader opens it (the list only carries a
    snippet). This is what makes long mails readable instead of 2 lines. */
 async function loadBody(e) {
-  if (DEMO || !e || !e.id || e.bodyLoaded) return;
+  if (!e || !e.id || e.bodyLoaded) return;
   try {
     const d = await api("/mail/" + e.id, { timeout: 30000 });
     e.bodyLoaded = true;
@@ -677,7 +673,7 @@ async function loadBody(e) {
 /* Quiet refresh: pick up mail that arrived while the tab was open. */
 let refreshing = false;
 async function refreshMail(showToast) {
-  if (DEMO || !signedIn() || refreshing || document.hidden) return;
+  if (!signedIn() || refreshing || document.hidden) return;
   refreshing = true;
   try {
     const before = new Set(E.map(x => x.id));
@@ -725,7 +721,7 @@ function startPolling() {
   // Nudge the server to fetch Gmail every couple of minutes as a fallback for
   // environments where SSE is blocked or no background job is running.
   setInterval(async () => {
-    if (DEMO || !signedIn() || document.hidden) return;
+    if (!signedIn() || document.hidden) return;
     const acct = (S.accs || []).find(a => a.is_google && a.id === S.activeAcct)
       || (S.accs || []).find(a => a.is_google);
     if (!acct) return;
@@ -874,7 +870,7 @@ function viewLoad(v) {
 
 let ES = null;
 function openStream() {
-  if (DEMO || ES || !window.EventSource) return;
+  if (ES || !window.EventSource) return;
   const url = API_BASE + "/mail/stream";
   try {
     ES = new EventSource(url, { withCredentials: true });
@@ -1482,7 +1478,7 @@ async function whoami() {
     return true;
   } catch (e) {
     if (e.status === 401) { ME = null; return false; }
-    setDemo(true);
+    // Never force demo mode on transient API errors — keep trying real data.
     return false;
   }
 }
