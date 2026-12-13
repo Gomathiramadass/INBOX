@@ -1509,18 +1509,15 @@ async function loginFlow(email, password, name, isRegister) {
   const endpoint = isRegister ? "/auth/register" : "/auth/login";
   const body = isRegister ? { name, email, password } : { email, password };
 
-  // Login is a success when the server returns 200/201. Do not throw the
-  // user back to the modal if the immediately-following /auth/me probe is
-  // briefly unavailable or stale. Use the login response as the session.
+  // Login is authoritative. The endpoint response already contains the
+  // user and settings; a second /auth/me request adds a race and can create
+  // a false 401 loop immediately after success.
   const data = await api(endpoint, { method: "POST", body: body });
-  if (data && data.user) {
-    ME = data;
-    if (data.settings) applySettings(data.settings);
-  } else {
-    // Defensive retry: /auth/me may succeed on the next request.
-    const ok = await whoami();
-    if (!ok) throw new Error("Signed in but could not load your profile. Please try again.");
+  if (!data || !data.user) {
+    throw new Error("Signed in but the server did not return your profile.");
   }
+  ME = data;
+  if (data.settings) applySettings(data.settings);
   return true;
 }
 
@@ -1532,7 +1529,7 @@ async function logoutFlow() {
   draw(); lab();
   ws.hidden = true;
   document.body.classList.remove("inws");
-  home.p.insertBefore(ap, home.n);
+  if (home && home.p) home.p.insertBefore(ap, home.n);
   scrollTo(0, 0);
   toast("Signed out. Session cleared.", 0, 2600);
 }
@@ -1605,7 +1602,14 @@ function authRequired() {
 }
 
 async function mount() {
-  if (ap && !document.body.contains(ap)) document.body.appendChild(ap);
+  // ap belongs inside the workspace's #wm scroll container, not directly
+  // under body. Keeping it outside/under the landing page leaves only the
+  // 52px header visible (the screenshot's empty blue page).
+  const wm = $('#wm');
+  if (ap) {
+    if (wm) wm.appendChild(ap);
+    else if (!document.body.contains(ap)) document.body.appendChild(ap);
+  }
   ws.hidden = false;
   document.body.classList.add("inws");
 
@@ -1661,7 +1665,14 @@ async function boot() {
       : "Gmail connection expired or didn't finish. Click Connect Gmail to try again.";
     setTimeout(() => toast(msg, 0, 4500), 500);
   }
-  const ok = await whoami();
+  // Do not call /auth/me before there is a session cookie. This avoids a
+  // noisy 401 on every cold landing page and prevents stale auth probes
+  // from racing the login modal.
+  // `csrf_access_token` exists only for X-CSRF-Token and can remain in the
+  // browser after logout/session expiry. It is NOT an authentication signal.
+  // Only call /auth/me when the HttpOnly access_token_cookie exists.
+  const hasSessionCookie = !!cookie("access_token_cookie");
+  const ok = hasSessionCookie ? await whoami() : false;
   if (ok) {
     await mount();
     if (params.get("google_connected") === "1") {
