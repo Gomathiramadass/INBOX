@@ -133,6 +133,31 @@ def backfill_bodies_cmd(email: str | None, limit: int):
     )
 
 
+@click.command("recompute-summaries")
+@click.option("--email", default=None, help="Only recompute for this user")
+@with_appcontext
+def recompute_summaries_cmd(email: str | None):
+    """Re-compute summaries for all messages using full body (no AI re-call)."""
+    from app.services.triage import _summary_from_body
+    from app.services.body_cleaner import clean_body
+    from app.services.triage import _body_source
+
+    user_id = _get_user_id(email) if email else None
+    q = db.session.query(Message)
+    if user_id:
+        q = q.filter(Message.user_id == user_id)
+    rows = q.all()
+    updated = 0
+    for message in rows:
+        body_text = clean_body(_body_source(message), max_chars=6000)
+        new_summary = _summary_from_body(body_text) or (message.snippet or "")[:2000] or None
+        if new_summary != message.summary:
+            message.summary = new_summary
+            updated += 1
+    db.session.commit()
+    click.echo(f"Recomputed summaries for {updated} of {len(rows)} messages.")
+
+
 def _get_user_id(email: str) -> str:
     user = db.session.execute(select(User).filter_by(email=email)).scalar_one_or_none()
     return user.id if user else "unknown"

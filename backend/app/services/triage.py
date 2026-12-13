@@ -42,8 +42,12 @@ def _body_source(message: Message) -> str:
     )
 
 
-def _summary_from_body(text: str, limit: int = 500) -> str:
-    """First couple of sentences of the real body, for the reader summary."""
+def _summary_from_body(text: str, limit: int = 10_000) -> str:
+    """Return cleaned body text for the reader summary.
+
+    Returns ALL sentences (not just the first 3) up to ``limit`` chars, so the
+    full mail content shows instead of being cut off mid-sentence.
+    """
     import re
 
     cleaned = re.sub(r"\s+", " ", (text or "")).strip()
@@ -51,7 +55,7 @@ def _summary_from_body(text: str, limit: int = 500) -> str:
         return ""
     parts = re.split(r"(?<=[.!?])\s+", cleaned)
     out = ""
-    for sentence in parts[:3]:
+    for sentence in parts:  # all sentences, not just first 3
         if not sentence:
             continue
         if out and len(out) + len(sentence) > limit:
@@ -96,7 +100,7 @@ def _apply_rule_result(message: Message, result: dict, user_id: str) -> dict:
     message.category = int(result["category"])
     message.confidence = float(result["confidence"])
     body_text = clean_body(_body_source(message), max_chars=6000)
-    message.summary = _summary_from_body(body_text) or (message.snippet or "")[:500] or None
+    message.summary = _summary_from_body(body_text) or (message.snippet or "")[:2000] or None
     import re
 
     subject = message.thread.subject if message.thread else ""
@@ -141,7 +145,7 @@ def _apply_rule_result(message: Message, result: dict, user_id: str) -> dict:
 def _apply_ai_result(message: Message, result: TriageResult, user_id: str) -> dict:
     message.category = result.category
     message.confidence = result.confidence
-    message.summary = result.summary[:500] or None
+    message.summary = result.summary[:10000] or None
     message.asks = [str(a)[:200] for a in (result.asks or [])[:5]] or None
     message.deadline = result.deadline[:64] if result.deadline else None
     message.key_facts = (

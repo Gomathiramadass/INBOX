@@ -11,6 +11,7 @@ from .cli import (
     seed_demo as seed_demo_command,
     seed_test_users as seed_test_users_command,
     backfill_bodies_cmd,
+    recompute_summaries_cmd,
 )
 
 
@@ -25,6 +26,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.cli.add_command(seed_demo_command)
     app.cli.add_command(seed_test_users_command)
     app.cli.add_command(backfill_bodies_cmd)
+    app.cli.add_command(recompute_summaries_cmd)
 
     init_extensions(app)
 
