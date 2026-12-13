@@ -1589,7 +1589,7 @@ function authRequired() {
 }
 
 async function mount() {
-  $('#wm').append(ap);
+  if (ap && !document.body.contains(ap)) document.body.appendChild(ap);
   ws.hidden = false;
   document.body.classList.add("inws");
   const u = currentUser();
