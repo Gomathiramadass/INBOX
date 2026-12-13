@@ -14,8 +14,8 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, current_app, jsonify, redirect, request
-from flask_jwt_extended import get_jwt_identity, jwt_required
+from flask import Blueprint, current_app, jsonify, make_response, redirect, request
+from flask_jwt_extended import create_access_token, get_jwt_identity, jwt_required, set_access_cookies
 from sqlalchemy import delete, func
 
 from ..extensions import db
@@ -166,7 +166,13 @@ def callback_google():
     except Exception as exc:  # sync failure must not break the connect flow
         log_action(user_id, "sync_schedule_failed", f"account {account.id}: {type(exc).__name__}")
 
-    return redirect(f"{frontend}?google_connected=1")
+    # Issue a fresh session cookie so the frontend's whoami() works right after
+    # the cross-site redirect back from Google (browsers often drop the JWT
+    # cookie on that navigation).
+    access_token = create_access_token(identity=str(user_id))
+    resp = make_response(redirect(f"{frontend}?google_connected=1"))
+    set_access_cookies(resp, access_token)
+    return resp
 
 
 @bp.get("/accounts")
