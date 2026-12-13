@@ -65,7 +65,9 @@ class Config:
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=12)
     JWT_COOKIE_SECURE = False
     JWT_COOKIE_SAMESITE = "Lax"
-    JWT_ACCESS_COOKIE_PATH = "/api/v1/"
+    # JWT cookie must be available on root reload/navigation, not only under
+    # /api/v1/. This prevents refresh from showing the login modal.
+    JWT_ACCESS_COOKIE_PATH = "/"
     JWT_REFRESH_COOKIE_PATH = "/api/v1/"
     JWT_COOKIE_CSRF_PROTECT = True
     JWT_CSRF_METHODS = ["POST", "PUT", "PATCH", "DELETE"]

@@ -71,7 +71,13 @@ def _as_utc(value: datetime | None) -> datetime | None:
 
 
 def _draft_json(draft: Draft) -> dict:
-    return DraftResponse.model_validate(draft, from_attributes=True).model_dump(mode="json")
+    data = DraftResponse.model_validate(draft, from_attributes=True).model_dump(mode="json")
+    # The frontend and API clients receive both draft fields and metadata.
+    data["draft"] = data.copy()
+    data["placeholders"] = draft.placeholders
+    data["warnings"] = draft.warnings
+    data["assumptions"] = draft.assumptions
+    return data
 
 
 def _schedule(func, run_date, args, job_id: str, inline: bool = False) -> None:

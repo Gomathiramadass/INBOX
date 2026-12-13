@@ -172,6 +172,7 @@ def callback_google():
     access_token = create_access_token(identity=str(user_id))
     resp = make_response(redirect(f"{frontend}?google_connected=1"))
     set_access_cookies(resp, access_token)
+    resp.set_cookie("ip_session", "1", httponly=False, samesite="Lax", path="/")
     return resp
 
 

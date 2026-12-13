@@ -18,6 +18,9 @@ class DraftResponse(BaseModel):
     body: str
     status: str
     created_at: datetime | None = None
+    placeholders: str | list[str] | None = None
+    warnings: str | list[str] | None = None
+    assumptions: str | list[str] | None = None
 
 
 class DraftSendResponse(BaseModel):

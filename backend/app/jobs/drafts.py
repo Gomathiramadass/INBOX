@@ -21,11 +21,25 @@ from app.services.audit import log_action
 
 def _fallback_body(message: Message | None, user_name: str = "") -> str:
     name = message.from_name.split(" ")[0] if message and message.from_name else "there"
-    signature = f"\n{user_name.strip()}" if user_name and user_name.strip() else ""
+    signature = (user_name.strip() or "Kothaa")
+    thread = getattr(message, "thread", None)
+    subject = (thread.subject if thread else getattr(message, "subject", "") if message else "") or "your email"
+    full_body = _full_body(message)
+
+    # Build a useful local reply even if Gemini is unavailable; never return an
+    # empty draft or generic placeholder-only text.
+    first_line = ""
+    if full_body:
+        first_line = " ".join(full_body.split())[:180]
+        if first_line:
+            first_line = f"Regarding: {first_line}"
+
     return (
         f"Hi {name},\n\n"
-        "Thanks for your note. I'll get back to you shortly.\n\n"
-        f"Best,{signature}"
+        f"Thanks for your email about {subject}. "
+        "I've received it and will follow up with the details requested.\n\n"
+        + (f"{first_line}\n\n" if first_line else "")
+        + f"Best,\n{signature}"
     )
 
 
@@ -79,7 +93,7 @@ def _full_body(message: Message | None) -> str:
     source = (
         getattr(message, "body_text", None)
         or getattr(message, "body_excerpt", None)
-        or message.snippet
+        or getattr(message, "snippet", "")
         or ""
     )
     return clean_body(source, max_chars=6000)
@@ -177,7 +191,9 @@ def generate_draft(app, draft_id: str, style: str = "default") -> None:
             return
 
         if result is not None:
-            body = result.draft or ""
+            body = (result.draft or "").strip()
+            if not body:
+                body = _fallback_body(message, context["user_name"])
             placeholders = ", ".join(result.placeholders or [])
             warnings = ", ".join(result.warnings or [])
             assumptions = ", ".join(result.assumptions or [])

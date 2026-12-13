@@ -86,6 +86,7 @@ def register():
         )
     )
     set_access_cookies(resp, access_token)
+    resp.set_cookie("ip_session", "1", httponly=False, samesite="Lax", path="/")
     return resp, 201
 
 
@@ -120,6 +121,7 @@ def login():
         )
     )
     set_access_cookies(resp, access_token)
+    resp.set_cookie("ip_session", "1", httponly=False, samesite="Lax", path="/")
     return resp, 200
 
 
@@ -130,6 +132,7 @@ def logout():
     log_action(user_id, "logout", "Session cleared", approved_by_user=True)
     resp = make_response(jsonify({"message": "Signed out."}))
     unset_jwt_cookies(resp)
+    resp.delete_cookie("ip_session", path="/")
     return resp, 200
 
 

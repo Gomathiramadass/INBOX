@@ -557,10 +557,10 @@ async function api(path, opts = {}) {
       e.code = (data && data.error && data.error.code) || "http_" + res.status;
       e.status = res.status;
       if (res.status === 401) {
-        // Do not open the login modal for a stale pre-login probe or for
-        // auth/me calls while ME already exists. Only the mount/auth flow
-        // should decide to authenticate the page.
-        if (!signedIn() && path !== '/auth/me') {
+        // 401 during any background refresh is silent. It must never navigate,
+        // redraw the page or replace the login UI. ME is cleared only by an
+        // explicit 401 from /auth/me while the app is not already logged in.
+        if (!opts.silent && !signedIn() && path !== '/auth/me') {
           try { ON_AUTH_REQUIRED(e); } catch (_) {}
         }
       }
@@ -681,27 +681,46 @@ async function loadBody(e) {
 let refreshing = false;
 async function refreshMail(showToast) {
   if (!signedIn() || refreshing || document.hidden) return;
+  // background refresh is silent: no modal, no navigation, no full redraw.
   refreshing = true;
   try {
     const before = new Set(E.map(x => x.id));
-    const d = await api("/mail");
+    const d = await api("/mail", { silent: true });
     const list = asList(d);
     if (!list) return;
     const incoming = list.filter(m => m.id && !before.has(m.id));
     const same = list.length === E.length && list.every((m, i) => m.id === E[i].id);
     if (same) {
-      // Same messages: keep any locally loaded bodies/drafts.
+      // Update only lane/count metadata in-place; never redraw/reset selection,
+      // scroll position or an open draft when the set of mail is unchanged.
+      const counts = asCounts(d);
+      if (counts) CN.splice(0, 5, ...counts);
+      list.forEach((m, i) => {
+        if (!E[i]) return;
+        if (m.category != null) E[i].c = cl(+m.category, 0, 4);
+        if (m.summary != null) E[i].sum = m.summary;
+        if (m.asks != null) E[i].asks = arr(m.asks, E[i].asks || []);
+        if (m.source != null) E[i].src = m.source;
+        if (m.reason != null) E[i].reason = m.reason;
+      });
       return;
     }
     const sel = E[S.sel] && E[S.sel].id;
-    const open = new Map(E.filter(x => x.bodyLoaded).map(x => [x.id, x]));
+    const open = new Map(E.map(x => [x.id, x]).filter(x => x[1]));
     E.length = 0;
     list.forEach(m => {
       const fresh = mapMsg(m);
       const old = open.get(fresh.id);
       if (old) {
-        fresh.body = old.body; fresh.bodyLoaded = true; fresh.bodyOpen = old.bodyOpen;
-        fresh.d = old.d; fresh.draftId = old.draftId || fresh.draftId; fresh.shown = old.shown;
+        // Preserve UI state and draft data across background refresh.
+        fresh.body = old.body || fresh.body;
+        fresh.bodyLoaded = !!old.bodyLoaded;
+        fresh.bodyOpen = !!old.bodyOpen;
+        fresh.d = old.d;
+        fresh.draftId = old.draftId || fresh.draftId;
+        fresh.shown = !!old.shown;
+        fresh.sum = old.sum || fresh.sum;
+        fresh.asks = old.asks || fresh.asks;
       }
       E.push(fresh);
     });
@@ -1010,19 +1029,21 @@ async function draft(e,v=0){
     const id=(r&&(r.draft_id||r.id))||(r&&r.draft&&r.draft.id);
     if(!id)throw new Error('The server did not return a draft id.');
     e.draftId=id;
-    for(let i=0;i<40;i++){
+    for(let i=0;i<180;i++){
       if(!E.includes(e))return;
-      const d=await api('/drafts/'+id);
+      const d=await api('/drafts/'+id,{timeout:30000});
       const draft=(d&&d.draft)||d||{};
-      const st=draft.status||'proposed';
+      const st=draft.status||d.status||'proposed';
       if(st!=='generating'&&st!=='queued'){
-        e.d.placeholders=draft.placeholders||[];
-        e.d.warnings=draft.warnings||[];
-        e.d.assumptions=draft.assumptions||[];
-        typeOut(e,draft.body||'');
+        const body=(draft.body||draft.text||'').trim();
+        if(!body)throw new Error('The draft service returned an empty reply. Please try again.');
+        e.d.placeholders=arr(draft.placeholders,[]);
+        e.d.warnings=arr(draft.warnings,[]);
+        e.d.assumptions=arr(draft.assumptions,[]);
+        typeOut(e,body);
         return;
       }
-      await sleep(800);
+      await sleep(500);
     }
     throw new Error('The draft is taking longer than expected.');
   }catch(err){
@@ -1581,6 +1602,8 @@ function authRequired() {
     f.querySelector(".b1").innerHTML = registerMode ? '<span class="sp"></span> Creating account' : '<span class="sp"></span> Signing in';
     try {
       await loginFlow(em, pw, nm, registerMode);
+      // Close only after the login response is fully accepted. Then mount
+      // immediately and never leave a stale modal over the workspace.
       o.remove();
       fly(0, 0, currentUser().name, mount);
     } catch (e) {
@@ -1594,7 +1617,9 @@ function authRequired() {
     const s = ev.target.closest("[data-sso]");
     if (s) { o.remove(); toast("SSO is a real OAuth flow. Pick email/password for the demo.", 0, 3000); }
   });
-  f.addEventListener("keydown", ev => { if (ev.key === "Escape") o.remove(); });
+  f.addEventListener("keydown", ev => {
+    if (ev.key === "Escape") o.remove();
+  });
   o.addEventListener("click", ev => { if (ev.target === o) o.remove(); });
   } catch (e) {
     toast("Could not open the sign-in window. Please refresh the page and try again.", 0, 4000);
@@ -1626,6 +1651,9 @@ async function mount() {
 
   await loadAccounts().catch(() => {});
   await bootData().catch(() => {});
+  // Remove any stale login overlay left by a delayed submission/animation.
+  const staleLogin = document.querySelector('.lgo');
+  if (staleLogin) staleLogin.remove();
   openStream();
   startPolling();
   lab();
@@ -1668,10 +1696,10 @@ async function boot() {
   // Do not call /auth/me before there is a session cookie. This avoids a
   // noisy 401 on every cold landing page and prevents stale auth probes
   // from racing the login modal.
-  // `csrf_access_token` exists only for X-CSRF-Token and can remain in the
-  // browser after logout/session expiry. It is NOT an authentication signal.
-  // Only call /auth/me when the HttpOnly access_token_cookie exists.
-  const hasSessionCookie = !!cookie("access_token_cookie");
+  // ip_session is set with the login/register response and cleared on logout.
+  // It lets the frontend survive refresh while the HttpOnly JWT cookie validates
+  // the session with /auth/me.
+  const hasSessionCookie = cookie("ip_session") === "1";
   const ok = hasSessionCookie ? await whoami() : false;
   if (ok) {
     await mount();
@@ -1692,9 +1720,10 @@ async function boot() {
       });
     }
   } else {
-    // A session may be established by login/register even if this one
-    // /auth/me probe is stale. Never remount login UI in that case.
-    if (ME) {
+    // ip_session may exist from the login response while a stale /auth/me
+    // probe 401s during reload. Preserve the workspace and let the next
+    // successful data request restore profile state.
+    if (cookie("ip_session") === "1" || ME) {
       await mount();
       return;
     }
