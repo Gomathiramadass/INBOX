@@ -1596,9 +1596,23 @@ async function mount() {
   $('#avb').textContent = u.name[0].toUpperCase();
   $('#avn').textContent = u.name;
   $('#ave').textContent = u.email;
-  if (!S._done) { S._done = 1; S.v = 'onboard'; S.ob = 0; draw(); } else { S.v = 'inbox'; S.f = -1; draw(); }
-  await bootData();
+
+  // Load accounts first so we can decide: skip onboarding if already connected
   await loadAccounts();
+
+  const hasConnectedGoogle = (S.accs || []).some(a => a.is_google && a.status === 'connected');
+  if (!S._done && !hasConnectedGoogle) {
+    S._done = 1;
+    S.v = 'onboard';
+    S.ob = 0;
+    draw();
+  } else {
+    S.v = 'inbox';
+    S.f = -1;
+    draw();
+  }
+
+  await bootData();
   openStream();
   startPolling();
   lab();
