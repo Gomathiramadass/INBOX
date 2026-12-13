@@ -118,6 +118,21 @@ def seed(email: str):
     click.echo(f"Seeded {len(DEMO_EMAILS)} demo emails for user {email} (id={_get_user_id(email)})")
 
 
+@click.command("backfill-bodies")
+@click.option("--email", default=None, help="Only backfill this user's mail")
+@click.option("--limit", default=200, type=int, help="Maximum messages to re-fetch")
+@with_appcontext
+def backfill_bodies_cmd(email: str | None, limit: int):
+    """Fetch the full body of mail synced before bodies were stored."""
+    from app.services.sync import backfill_bodies
+
+    user_id = _get_user_id(email) if email else None
+    result = backfill_bodies(current_app, user_id=user_id, limit=limit)
+    click.echo(
+        f"Backfilled {result['filled']} of {result['scanned']} messages."
+    )
+
+
 def _get_user_id(email: str) -> str:
     user = db.session.execute(select(User).filter_by(email=email)).scalar_one_or_none()
     return user.id if user else "unknown"
@@ -314,6 +329,7 @@ def seed_database(email: str = "demo@example.com", include_followup: bool = Fals
 
         # Publish SSE event for new mail arrival
         _sse_publish(
+            user.id,
             {
                 "type": "new_mail",
                 "message": {

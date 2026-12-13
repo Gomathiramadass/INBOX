@@ -37,6 +37,8 @@ class Config:
     ANTHROPIC_API_KEY = _get("ANTHROPIC_API_KEY", "")
     GEMINI_API_KEY = _get("GEMINI_API_KEY", "")
     GEMINI_MODEL = _get("GEMINI_MODEL", "gemini-flash-latest")
+    # Drafts benefit from the stronger model; falls back to GEMINI_MODEL.
+    GEMINI_DRAFT_MODEL = _get("GEMINI_DRAFT_MODEL", GEMINI_MODEL)
     GEMINI_DAILY_BUDGET = _get("GEMINI_DAILY_BUDGET", "80")
 
     TOKEN_ENCRYPTION_KEY = _get("TOKEN_ENCRYPTION_KEY", "")
@@ -51,6 +53,8 @@ class Config:
 
     # How many messages to fetch on each sync.
     SYNC_LIMIT = _get("SYNC_LIMIT", "20")
+    # How often the background job refreshes connected inboxes (minutes).
+    SYNC_INTERVAL_MINUTES = _get("SYNC_INTERVAL_MINUTES", "2")
 
     SQLALCHEMY_DATABASE_URI = DATABASE_URL
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -67,8 +71,11 @@ class Config:
     JWT_CSRF_METHODS = ["POST", "PUT", "PATCH", "DELETE"]
 
     RATELIMIT_STORAGE_URL = "memory://"
-    RATELIMIT_DEFAULT = "200 per day"
+    RATELIMIT_DEFAULT = "600 per minute"
     RATELIMIT_HEADERS_ENABLED = True
+    # Disable rate limiting for local development so polling/SSE works reliably.
+    # Re-enable in production by setting RATELIMIT_ENABLED=true in .env.
+    RATELIMIT_ENABLED = _get("RATELIMIT_ENABLED", "false").lower() == "true"
 
     CORS_ORIGINS = [FRONTEND_ORIGIN]
 

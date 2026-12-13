@@ -72,6 +72,19 @@ def _style_examples(user_id: str, limit: int = 3) -> list[str]:
     return [r[0] for r in rows if r[0]]
 
 
+def _full_body(message: Message | None) -> str:
+    """Whole readable mail for the draft model (cleaned, generous cap)."""
+    if message is None:
+        return ""
+    source = (
+        getattr(message, "body_text", None)
+        or getattr(message, "body_excerpt", None)
+        or message.snippet
+        or ""
+    )
+    return clean_body(source, max_chars=6000)
+
+
 def generate_draft(app, draft_id: str, style: str = "default") -> None:
     """Fill a draft body from the thread context and set it to `proposed`."""
     with app.app_context():
@@ -82,17 +95,18 @@ def generate_draft(app, draft_id: str, style: str = "default") -> None:
         message = db.session.get(Message, draft.message_id)
         thread = message.thread if message else None
         user = draft.user
+        full_body = _full_body(message)
 
         thread_ctx = {
             "subject": thread.subject if thread else "",
             "from_name": message.from_name if message else "",
             "from_email": message.from_email if message else "",
             "snippet": message.snippet if message else "",
-            "body": clean_body(getattr(message, "body_excerpt", "") or ""),
-            "asks": message.asks or [],
-            "deadline": message.deadline,
-            "category": message.category,
-            "summary": message.summary or "",
+            "body": full_body,
+            "asks": (message.asks or []) if message else [],
+            "deadline": message.deadline if message else None,
+            "category": message.category if message else None,
+            "summary": (message.summary or "") if message else "",
         }
 
         user_profile = {
@@ -106,8 +120,10 @@ def generate_draft(app, draft_id: str, style: str = "default") -> None:
 
         context = {
             "user_name": user.name if user else "",
-            "asks": message.asks or [],
-            "deadline": message.deadline,
+            "asks": (message.asks or []) if message else [],
+            "deadline": message.deadline if message else None,
+            "summary": (message.summary or "") if message else "",
+            "body": full_body,
             "knowledge_snippets": _knowledge_snippets(user_profile),
             "style_examples": _style_examples(user.id if user else ""),
             "free_slots": [],
@@ -125,7 +141,9 @@ def generate_draft(app, draft_id: str, style: str = "default") -> None:
                 "from_name": message.from_name if message else "",
                 "from_email": message.from_email if message else "",
                 "snippet": message.snippet if message else "",
-                "body": clean_body(getattr(message, "body_excerpt", "") or ""),
+                "body": full_body,
+                "asks": (message.asks or []) if message else [],
+                "deadline": message.deadline if message else None,
             },
             "user_profile": user_profile,
             "knowledge_snippets": context["knowledge_snippets"],
@@ -136,6 +154,8 @@ def generate_draft(app, draft_id: str, style: str = "default") -> None:
             "_prompt": prompt_text,
             "_prompt_version": prompt_ver,
         }
+        context["_prompt"] = prompt_text
+        context["_prompt_version"] = prompt_ver
         raw = get_provider().draft(thread_ctx, style, context)
         if isinstance(raw, DraftResult):
             result = raw

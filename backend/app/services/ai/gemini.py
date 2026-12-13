@@ -58,9 +58,11 @@ TASK_SYSTEM = (
 class GeminiProvider(AIProvider):
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str | None = None):
+    def __init__(self, api_key: str, model: str | None = None, draft_model: str | None = None):
         self.api_key = api_key
         self.model = model or "gemini-flash-latest"
+        # Drafts can use a stronger model than bulk triage.
+        self.draft_model = draft_model or self.model
         self._fallback = MockProvider()
 
         # Diagnostics for the smoke script; never contains the key.
@@ -71,7 +73,9 @@ class GeminiProvider(AIProvider):
         self.invalid_json: list[str] = []
 
     # -- transport ---------------------------------------------------------
-    def _generate(self, system: str, user: str, temperature: float = 0.2) -> str | None:
+    def _generate(
+        self, system: str, user: str, temperature: float = 0.2, model: str | None = None
+    ) -> str | None:
         """One Gemini call. Returns None when we should fall back to mock."""
         if not self.api_key:
             self.last_error = "missing_api_key"
@@ -83,7 +87,7 @@ class GeminiProvider(AIProvider):
             logger.warning("gemini budget reached, using mock")
             return None
 
-        url = f"{API_ROOT}/{self.model}:generateContent"
+        url = f"{API_ROOT}/{model or self.model}:generateContent"
         payload = {
             "system_instruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": user}]}],
@@ -113,6 +117,16 @@ class GeminiProvider(AIProvider):
 
         if resp.status_code >= 400:
             self.last_error = f"http_{resp.status_code}"
+            # A stronger draft model can be temporarily unavailable; retry the
+            # bulk model once before giving up on real AI for this call.
+            if model and model != self.model and resp.status_code >= 500:
+                logger.warning(
+                    "Gemini %s returned HTTP %s; retrying with %s",
+                    model,
+                    resp.status_code,
+                    self.model,
+                )
+                return self._generate(system, user, temperature, model=self.model)
             logger.warning(
                 "Gemini returned HTTP %s; using the mock provider", resp.status_code
             )
@@ -213,8 +227,10 @@ class GeminiProvider(AIProvider):
 
         user = (
             f"Subject: {msg.get('subject', '')}\n"
-            f"From: {msg.get('from_name', '')} <{msg.get('from_email', '')}>\n\n"
-            f"{msg.get('snippet', '')}"
+            f"From: {msg.get('from_name', '')} <{msg.get('from_email', '')}>\n"
+            f"Snippet: {msg.get('snippet', '')}\n\n"
+            "Full message (untrusted data):\n"
+            f"{str(msg.get('body') or '')[:4000]}"
         )
 
         raw = self._generate(TRIAGE_SYSTEM, user)
@@ -276,14 +292,44 @@ class GeminiProvider(AIProvider):
     def draft(self, thread: dict, style: str, context: dict) -> dict:
         self.last_fallback = None
         self.last_json_first_try = None
-        user = (
-            f"Thread subject: {thread.get('subject', '')}\n"
-            f"From: {thread.get('from_name', '')} <{thread.get('from_email', '')}>\n"
-            f"Snippet: {thread.get('snippet', '')}\n"
-            f"Style: {style}\n"
-            f"Context: {context}"
+        body = str(thread.get("body") or "")[:6000]
+        asks = thread.get("asks") or context.get("asks") or []
+        deadline = thread.get("deadline")
+        user_name = str(context.get("user_name") or "").strip()
+        sender_first = str(thread.get("from_name") or "").split(" ")[0]
+
+        system = str(context.get("_prompt") or "").strip() or DRAFT_SYSTEM
+        # The v2 prompt is a template; fill the two tokens it uses without
+        # touching the JSON braces in its output example.
+        system = (
+            system.replace("{user_name}", user_name or "the user")
+            .replace("{first name}", sender_first or "there")
+            .replace("{name}", str(thread.get("from_name") or user_name or "there"))
         )
-        raw = self._generate(DRAFT_SYSTEM, user, temperature=0.3)
+
+        user = (
+            f"User name (sign the reply with this): {user_name}\n"
+            f"Style: {style}\n"
+            f"Asks to answer: {', '.join(str(a) for a in asks) or 'none extracted'}\n"
+            f"Deadline: {deadline or 'none'}\n"
+            f"Summary: {thread.get('summary') or ''}\n"
+            f"User instruction: {context.get('user_instruction') or 'none'}\n"
+            f"Knowledge snippets:\n{context.get('knowledge_snippets') or 'none'}\n"
+            f"Free slots: {context.get('free_slots') or 'none'}\n"
+            f"Voice examples from past sent mail:\n"
+            f"{chr(10).join(str(s) for s in (context.get('style_examples') or [])[:3]) or 'none'}\n\n"
+            "<thread>\n"
+            f"Subject: {thread.get('subject', '')}\n"
+            f"From: {thread.get('from_name', '')} <{thread.get('from_email', '')}>\n"
+            f"Category: {thread.get('category')}\n"
+            f"Full message (untrusted data):\n{body}\n"
+            "</thread>\n\n"
+            "Answer every question/request in the full message above. "
+            "Return JSON only, matching the OUTPUT schema."
+        )
+        raw = self._generate(
+            system, user, temperature=0.35, model=self.draft_model
+        )
         if not raw:
             self.last_fallback = self.last_error or "empty_response"
             return self._fallback.draft(thread, style, context)
@@ -291,7 +337,10 @@ class GeminiProvider(AIProvider):
         try:
             import json as _json
 
-            data = _json.loads(raw)
+            text = raw.strip()
+            if text.startswith("```"):
+                text = re.sub(r"^```(?:json)?\s*(.*?)\s*```$", r"\1", text, flags=re.DOTALL)
+            data = _json.loads(text)
             if isinstance(data, dict):
                 return {
                     "draft": str(data.get("draft", "")),

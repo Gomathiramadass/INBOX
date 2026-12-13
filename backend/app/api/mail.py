@@ -27,24 +27,24 @@ bp = Blueprint("mail", __name__)
 UNDO_TOKENS: dict[str, dict] = {}
 
 # SSE subscribers: list of queue.Queue objects
-_SSE_SUBSCRIBERS: list[queue.Queue] = []
+_SSE_SUBSCRIBERS: dict[str, list[queue.Queue]] = {}
 _SSE_LOCK = threading.Lock()
 
 
-def _sse_publish(message_dict: dict) -> None:
-    """Publish a new-mail event to all SSE subscribers."""
+def _sse_publish(user_id: str, message_dict: dict) -> None:
+    """Publish a new-mail event to that user's open streams only."""
     with _SSE_LOCK:
-        dead = []
-        for q in list(_SSE_SUBSCRIBERS):
-            try:
-                q.put_nowait(message_dict)
-            except queue.Full:
-                dead.append(q)
-        for q in dead:
-            try:
-                _SSE_SUBSCRIBERS.remove(q)
-            except ValueError:
-                pass
+        subscribers = list(_SSE_SUBSCRIBERS.get(user_id, []))
+    dead: list[queue.Queue] = []
+    for q in subscribers:
+        try:
+            q.put_nowait(message_dict)
+        except queue.Full:
+            dead.append(q)
+    if dead:
+        with _SSE_LOCK:
+            live = _SSE_SUBSCRIBERS.get(user_id, [])
+            _SSE_SUBSCRIBERS[user_id] = [q for q in live if q not in dead]
 
 
 def _user_query(user_id: str):
@@ -80,8 +80,28 @@ def _lane_counts_query(user_id: str, now: datetime):
     return counts
 
 
-def _map_message(msg: Message) -> dict:
-    return MessageResponse.model_validate(msg, from_attributes=True).model_dump(mode="json")
+def _plain(value):
+    """Un-escape Gmail's HTML entities so summaries read like real text."""
+    import html as _html
+
+    if value is None:
+        return None
+    return _html.unescape(str(value))
+
+
+def _map_message(msg: Message, include_body: bool = False) -> dict:
+    data = MessageResponse.model_validate(msg, from_attributes=True).model_dump(mode="json")
+    # Gmail snippets arrive HTML-escaped (`&lt;`, `&amp;`, `&#39;`). Unescape on
+    # the way out so the list, reader and drafts show the real characters.
+    data["subject"] = _plain(msg.thread.subject) if msg.thread else ""
+    data["snippet"] = _plain(data.get("snippet")) or ""
+    data["summary"] = _plain(data.get("summary"))
+    data["reason"] = _plain(data.get("reason"))
+    data["asks"] = [_plain(a) for a in (data.get("asks") or [])]
+    if include_body:
+        # The reader needs the whole message, not the 2-line list preview.
+        data["body"] = (msg.body_text or msg.clean_body or msg.body_excerpt or msg.snippet or "")
+    return data
 
 
 @bp.get("/mail")
@@ -143,7 +163,10 @@ def get_mail(message_id: str):
         db.session.add(msg)
         db.session.commit()
 
-    data = _map_message(msg)
+    data = _map_message(msg, include_body=True)
+    data["body_truncated"] = bool(
+        msg.body_text and len(msg.body_text) >= 60_000
+    )
     latest_draft = (
         db.session.query(Draft)
         .filter(Draft.message_id == msg.id, Draft.user_id == user_id)
@@ -326,7 +349,7 @@ def mail_stream():
     def event_stream():
         q: queue.Queue = queue.Queue(maxsize=100)
         with _SSE_LOCK:
-            _SSE_SUBSCRIBERS.append(q)
+            _SSE_SUBSCRIBERS.setdefault(user_id, []).append(q)
 
         try:
             # Initial connected event
@@ -340,8 +363,11 @@ def mail_stream():
                     yield f": heartbeat\n\n"
         finally:
             with _SSE_LOCK:
-                if q in _SSE_SUBSCRIBERS:
-                    _SSE_SUBSCRIBERS.remove(q)
+                live = _SSE_SUBSCRIBERS.get(user_id, [])
+                if q in live:
+                    live.remove(q)
+                if not live:
+                    _SSE_SUBSCRIBERS.pop(user_id, None)
 
     return Response(
         stream_with_context(event_stream()),
@@ -455,6 +481,7 @@ def get_train_message():
     if not msg:
         return jsonify({"message": None, "label_count": len(labeled_id_set)}), 200
 
+    body = msg.body_text or msg.clean_body or msg.body_excerpt or ""
     return jsonify({
         "message": {
             "id": msg.id,
@@ -462,6 +489,7 @@ def get_train_message():
             "from_email": msg.from_email,
             "subject": msg.thread.subject if msg.thread else "",
             "snippet": msg.snippet,
+            "body": body[:8_000],
             "category": msg.category,
         },
         "label_count": len(labeled_id_set),

@@ -31,10 +31,9 @@ def purge_expired(app) -> None:
                 update(Message)
                 .where(
                     Message.user_id == settings.user_id,
-                    Message.body_ref.is_not(None),
                     Message.received_at < cutoff,
                 )
-                .values(body_ref=None)
+                .values(body_ref=None, body_text=None, body_excerpt=None, clean_body=None)
             )
             db.session.commit()
             cleared = result.rowcount or 0

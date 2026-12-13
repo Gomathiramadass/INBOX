@@ -32,9 +32,37 @@ NEEDS_REVIEW_GAP = 0.15  # top two lanes within this much = needs review
 URGENT_RECALL_BOOST = 0.05  # boost urgent category confidence slightly
 
 
+def _body_source(message: Message) -> str:
+    """Best available full text for a message (body_text > excerpt > snippet)."""
+    return (
+        getattr(message, "body_text", None)
+        or getattr(message, "body_excerpt", None)
+        or message.snippet
+        or ""
+    )
+
+
+def _summary_from_body(text: str, limit: int = 500) -> str:
+    """First couple of sentences of the real body, for the reader summary."""
+    import re
+
+    cleaned = re.sub(r"\s+", " ", (text or "")).strip()
+    if not cleaned:
+        return ""
+    parts = re.split(r"(?<=[.!?])\s+", cleaned)
+    out = ""
+    for sentence in parts[:3]:
+        if not sentence:
+            continue
+        if out and len(out) + len(sentence) > limit:
+            break
+        out = f"{out} {sentence}".strip()
+    return (out or cleaned)[:limit]
+
+
 def _msg_dict(message: Message, user_profile: dict | None = None) -> dict:
     subject = message.thread.subject if message.thread else ""
-    cleaned = clean_body(getattr(message, "body_excerpt", "") or "") or clean_body(
+    cleaned = clean_body(_body_source(message), max_chars=6000) or clean_body(
         message.snippet or ""
     )
     return {
@@ -67,12 +95,12 @@ def _msg_dict(message: Message, user_profile: dict | None = None) -> dict:
 def _apply_rule_result(message: Message, result: dict, user_id: str) -> dict:
     message.category = int(result["category"])
     message.confidence = float(result["confidence"])
-    snippet = message.snippet or ""
-    message.summary = snippet[:500] or None
+    body_text = clean_body(_body_source(message), max_chars=6000)
+    message.summary = _summary_from_body(body_text) or (message.snippet or "")[:500] or None
     import re
 
     subject = message.thread.subject if message.thread else ""
-    text = f"{subject} {snippet}".lower()
+    text = f"{subject} {message.snippet or ''} {body_text}".lower()
     asks: list[str] = []
     for sentence in re.split(r"[.!?]", text):
         s = sentence.strip()
@@ -190,7 +218,7 @@ def _is_dangerous_low_lane(message: Message, category: int) -> bool:
 def _msg_text(message: Message) -> str:
     subject = message.thread.subject if message.thread else ""
     snippet = message.snippet or ""
-    body = getattr(message, "body_excerpt", "") or ""
+    body = _body_source(message)
     return f"{subject} {snippet} {body}".lower()
 
 
@@ -209,7 +237,7 @@ def _verifier_promote(
         f"Subject: {message.thread.subject if message.thread else ''}\n"
         f"From: {message.from_name or ''} <{message.from_email or ''}>\n"
         f"Snippet: {message.snippet or ''}\n"
-        f"Body: {(getattr(message, 'body_excerpt', '') or '')[:800]}\n"
+        f"Body: {clean_body(_body_source(message), max_chars=3000)}\n"
         f"Current classification: lane {current_result.category} "
         f"({CAT_NAMES.get(current_result.category, '?')})\n"
         f"Question: Could this need the user's action within 48 hours? "
@@ -253,11 +281,11 @@ def triage_message(message: Message, user_id: str, user_profile: dict | None = N
 
     Persists the result on the message and returns a dict the caller can use.
     """
-    # Clean body and persist it.
-    cleaned = clean_body(getattr(message, "body_excerpt", "") or "") or clean_body(
+    # Clean body and persist it (full text, so drafts and the reader see it).
+    cleaned = clean_body(_body_source(message), max_chars=8000) or clean_body(
         message.snippet or ""
     )
-    message.clean_body = cleaned[:1500] if cleaned else None
+    message.clean_body = cleaned or None
     db.session.add(message)
     db.session.flush()
 

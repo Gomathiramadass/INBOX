@@ -6,7 +6,12 @@ from .config import Config
 from .extensions import init_extensions, scheduler
 from .services.audit import log_action
 import os
-from .cli import seed as seed_command, seed_demo as seed_demo_command, seed_test_users as seed_test_users_command
+from .cli import (
+    seed as seed_command,
+    seed_demo as seed_demo_command,
+    seed_test_users as seed_test_users_command,
+    backfill_bodies_cmd,
+)
 
 
 def create_app(config: dict | None = None) -> Flask:
@@ -19,6 +24,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.cli.add_command(seed_command)
     app.cli.add_command(seed_demo_command)
     app.cli.add_command(seed_test_users_command)
+    app.cli.add_command(backfill_bodies_cmd)
 
     init_extensions(app)
 

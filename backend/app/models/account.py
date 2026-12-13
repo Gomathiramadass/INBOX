@@ -26,7 +26,7 @@ class Account(db.Model):
     status: Mapped[str] = mapped_column(String(20), default="connected", nullable=False)  # connected | needs_reconnect
     last_sync: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     token_expiry: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    auto_sync: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    auto_sync: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     user = relationship("User", back_populates="accounts")
@@ -78,6 +78,9 @@ class Message(db.Model):
     account_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("accounts.id", ondelete="CASCADE"), nullable=True, index=True)
     provider_message_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     body_excerpt: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    # Full plain-text body as received (quoted history included, capped on
+    # write). `clean_body` holds the trimmed version used for AI + reading.
+    body_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     from_name: Mapped[str] = mapped_column(String(200), nullable=False)
     from_email: Mapped[str] = mapped_column(String(320), nullable=False)
     snippet: Mapped[str] = mapped_column(String(1000), nullable=False)
@@ -134,6 +137,7 @@ class Message(db.Model):
             "from_email": self.from_email,
             "snippet": self.snippet,
             "body_excerpt": self.body_excerpt,
+            "body_text": self.body_text,
             "category": self.category,
             "confidence": self.confidence,
             "needs_reply": self.needs_reply,

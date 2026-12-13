@@ -59,20 +59,24 @@ def schedule_sync(app, user_id: str, account_id: str) -> str:
 
 
 def auto_sync_all(app) -> None:
-    """Scheduled: sync every account that has auto_sync enabled."""
+    """Scheduled: sync every connected Google account with auto_sync on.
+
+    Accounts are synced even when they are not the active one, so switching
+    account never shows stale mail.
+    """
     with app.app_context():
         accounts = (
             db.session.query(Account)
-            .filter(Account.provider == "google", Account.auto_sync.is_(True))
+            .filter(
+                Account.provider == "google",
+                Account.auto_sync.is_(True),
+                Account.status == "connected",
+            )
             .all()
         )
         for account in accounts:
-            user_id = account.user_id
-            settings = db.session.get(Settings, user_id)
-            if settings is None or not settings.active_account_id:
-                continue
             try:
-                sync_account(app, user_id, account.id)
+                sync_account(app, account.user_id, account.id)
             except Exception:  # scheduled sync must never crash
                 pass
 
@@ -81,10 +85,11 @@ def register_scheduler(app) -> None:
     """Register the recurring auto-sync job (only when not testing)."""
     if app.config.get("TESTING"):
         return
+    minutes = int(app.config.get("SYNC_INTERVAL_MINUTES", 2) or 2)
     scheduler.add_job(
         auto_sync_all,
         "interval",
-        minutes=15,
+        minutes=max(1, minutes),
         args=[app],
         id="auto_sync_all",
         replace_existing=True,

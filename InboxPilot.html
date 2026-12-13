@@ -67,6 +67,10 @@ kbd{font:400 11px var(--mo);border:1px solid var(--ls);border-bottom-width:2px;b
 .gt{border:1px solid transparent;border-radius:22px 22px 6px 6px;background:linear-gradient(var(--cabin),var(--cabin)) padding-box,conic-gradient(from var(--ang),transparent 0 70%,var(--saf) 85%,transparent 100%) border-box;animation:orb 6s linear infinite;position:relative;overflow:hidden}
 @keyframes orb{to{--ang:360deg}}.gt[data-s="sent"]{animation:none;border-color:var(--jade);background:var(--cabin)}.gt[data-s="work"]{animation:none;border-color:var(--cir);background:var(--cabin)}
 .dh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}.dx{padding:18px;font:400 1.08rem/1.6 var(--sf);white-space:pre-wrap;max-width:72ch;min-height:140px}.dx:focus{outline:2px solid var(--cir);outline-offset:-2px}.dx mark{background:color-mix(in oklab,var(--cir) 30%,transparent);color:inherit;padding:0 2px;border-radius:3px}
+/* full mail reader: never show only the 2-line list preview */
+.mb{white-space:pre-wrap;word-break:break-word;font:400 1rem/1.65 var(--sf);color:var(--tx);max-width:76ch;max-height:340px;overflow:auto;padding:2px 0 6px;scrollbar-width:thin}
+.mb.open{max-height:none}
+.mbb{display:inline-flex;gap:6px;margin-top:6px}
 .dfo{border-top:1px solid var(--line);padding:14px 18px;display:grid;gap:8px;font-size:14px}.dbt{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.dbt .b1{margin-left:auto}
 .ain{margin:14px 18px 0;border-left:2px solid var(--cir);padding:6px 12px;font-size:14px;color:var(--dim)}
 .scn{padding:18px;font:400 13px var(--mo);color:var(--cir)}.scn span{display:block;margin-top:6px;color:var(--dim);font-family:var(--df);font-size:14px}
@@ -523,7 +527,6 @@ async function api(path, opts = {}) {
         e.code = "timeout";
         throw e;
       }
-      setDemo(true);
       const e = new Error("The API is offline. Showing demo data.");
       e.code = "offline";
       throw e;
@@ -556,6 +559,7 @@ async function api(path, opts = {}) {
       if (res.status === 401) { try { ON_AUTH_REQUIRED(e); } catch (_) {} }
       throw e;
     }
+    DEMO = false;
     return data;
   }
 }
@@ -563,7 +567,7 @@ async function api(path, opts = {}) {
 /* Response shapes are normalised so the client works with either
    envelope style the backend settles on. */
 const asList = d => Array.isArray(d) ? d
-  : (d && (d.messages || d.items || d.tasks || d.activity || d.data || d.results || d.drafts)) || [];
+  : (d && (d.messages || d.accounts || d.items || d.tasks || d.activity || d.data || d.results || d.drafts)) || [];
 const arr = (v, fallback) => {
   if (v == null) return fallback || [];
   if (Array.isArray(v)) return v;
@@ -609,6 +613,12 @@ const mapMsg = m => {
     sched: !!(m.scheduling_intent || m.has_meeting_intent || m.sched),
     shown: 0,
     draftId: m.draft_id || null,
+    src: m.source || "",
+    reason: m.reason || "",
+    review: !!m.needs_review,
+    body: m.body || (DEMO ? (m.snippet || m.preview || "") : undefined),
+    bodyLoaded: !!m.body || DEMO,
+    bodyOpen: false,
     d: null
   };
 };
@@ -642,6 +652,90 @@ async function loadMail() {
   } finally {
     S.loading = 0; draw();
   }
+}
+
+/* Fetch the whole mail when the reader opens it (the list only carries a
+   snippet). This is what makes long mails readable instead of 2 lines. */
+async function loadBody(e) {
+  if (DEMO || !e || !e.id || e.bodyLoaded) return;
+  e.bodyLoaded = true;
+  try {
+    const d = await api("/mail/" + e.id);
+    e.body = d.body || d.body_text || d.snippet || e.p || "";
+    e.sum = d.summary || e.sum;
+    e.asks = arr(d.asks, e.asks || []);
+    e.src = d.source || e.src;
+    e.reason = d.reason || e.reason;
+    e.review = !!d.needs_review;
+    if (d.draft_id) e.draftId = d.draft_id;
+  } catch (_) {
+    e.body = e.p || "";
+  }
+  if (S.v === "inbox" && E[S.sel] === e) rdr();
+}
+
+/* Quiet refresh: pick up mail that arrived while the tab was open. */
+let refreshing = false;
+async function refreshMail(showToast) {
+  if (DEMO || !signedIn() || refreshing || document.hidden) return;
+  refreshing = true;
+  try {
+    const before = new Set(E.map(x => x.id));
+    const d = await api("/mail");
+    const list = asList(d);
+    if (!list) return;
+    const incoming = list.filter(m => m.id && !before.has(m.id));
+    const same = list.length === E.length && list.every((m, i) => m.id === E[i].id);
+    if (same) {
+      // Same messages: keep any locally loaded bodies/drafts.
+      return;
+    }
+    const sel = E[S.sel] && E[S.sel].id;
+    const open = new Map(E.filter(x => x.bodyLoaded).map(x => [x.id, x]));
+    E.length = 0;
+    list.forEach(m => {
+      const fresh = mapMsg(m);
+      const old = open.get(fresh.id);
+      if (old) {
+        fresh.body = old.body; fresh.bodyLoaded = true; fresh.bodyOpen = old.bodyOpen;
+        fresh.d = old.d; fresh.draftId = old.draftId || fresh.draftId; fresh.shown = old.shown;
+      }
+      E.push(fresh);
+    });
+    const counts = asCounts(d);
+    if (counts) CN.splice(0, 5, ...counts);
+    const keep = sel ? E.findIndex(x => x.id === sel) : -1;
+    S.sel = keep >= 0 ? keep : 0;
+    draw();
+    if (showToast && incoming.length) {
+      toast(incoming.length === 1 ? "New mail from " + incoming[0].from_name + "." : incoming.length + " new mails arrived.", 0, 4500);
+    }
+  } catch (_) {
+    /* offline: keep what we have */
+  } finally {
+    refreshing = false;
+  }
+}
+
+function startPolling() {
+  if (startPolling._on) return;
+  startPolling._on = true;
+  if (!(S.accs || []).length) loadAccounts();
+  setInterval(() => { refreshMail(true); }, 20000);
+  // Nudge the server to fetch Gmail every couple of minutes as a fallback for
+  // environments where SSE is blocked or no background job is running.
+  setInterval(async () => {
+    if (DEMO || !signedIn() || document.hidden) return;
+    const acct = (S.accs || []).find(a => a.is_google && a.id === S.activeAcct)
+      || (S.accs || []).find(a => a.is_google);
+    if (!acct) return;
+    try {
+      const d = await api("/accounts/" + acct.id + "/sync", { method: "POST" });
+      if (d && d.job_id) await pollJob(d.job_id);
+      await refreshMail(true);
+    } catch (_) {}
+  }, 120000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshMail(true); });
 }
 
 async function loadTasks() {
@@ -681,7 +775,7 @@ async function loadAccounts() {
       syncState: "idle",
       syncPercent: 0,
     }));
-    if (S.v === "settings") draw();
+    if (S.v === "settings" || S.v === "onboard") draw();
   } catch (_) {}
 }
 
@@ -797,6 +891,7 @@ function openStream() {
   } catch (_) { ES = null; }
 }
 function arrive(msg) {
+  if (E.some(x => x.id === msg.id)) return;   // SSE + polling can overlap
   E.unshift(msg);
   CN[msg.c] = (CN[msg.c] || 0) + 1;
   draw();
@@ -889,12 +984,12 @@ const mclose=()=>$('#md')?.remove();
 const rail=()=>`<nav class="rl" aria-label="Main"><div class="rlh">✈ <span>InboxPilot</span></div>${CT.map((c,i)=>`<button class="ri ${S.v==='inbox'&&S.f===i?'on':''}" data-lane="${i}" aria-label="${c[1]}"><span style="color:var(${c[2]})">${c[0]}</span><span class="rn">${c[1]}</span><b>${CN[i]}</b></button>`).join('')}<hr>${[['tasks','☐','Tasks',TK.filter(t=>!t.x).length],['digest','☀','Digest',''],['insights','▁▃▅','Insights',''],['sched','◷','Scheduling',''],['settings','⚙','Settings',''],['onboard','✈','Connect','']].map(a=>`<button class="ri ${S.v===a[0]?'on':''}" data-v="${a[0]}" aria-label="${a[2]}"><span>${a[1]}</span><span class="rn">${a[2]}</span><b>${a[3]}</b></button>`).join('')}<div class="rf"><button class="ri" data-a="pal" style="padding:0"><span class="mo">⌘K</span><span class="rn">Search</span></button><div class="rn" style="margin-top:8px">Saved <b id="sv">3h 20m</b></div></div></nav>`;
 const empty=(lane)=>`<div style="padding:30px"><pre class="asc" aria-hidden="true">      ·          ╱▏\n  ·          ╱╱  ▏\n        ·╱╱╱────╯   ·</pre><p><b>${lane===4?'Nothing low priority.':"You're clear."}</b> ${lane===4?'Everything here already has a home.':'Nothing needs a reply.'}</p></div>`;
 const L=()=>E.filter((e,i)=>!S.gone[i]&&(S.f<0||e.c===S.f));
-function draw(){const m=S.v;let h;if(m==='inbox'){const l=L(),ld=!!S.loading,er=S.err;if(l.length&&!l.includes(E[S.sel]))S.sel=E.indexOf(l[0]);h=`<div class="mn"><div class="lsw"><div class="lh"><b>${S.f<0?'All mail':CT[S.f][1]}</b><button class="chip2" data-lane="-1" aria-pressed="${S.f<0}">All</button></div>${ld?skel():er?errBox(er):l.length?l.map(e=>{const i=E.indexOf(e);return `<div class="em ${i===S.sel?'on':''}" data-i="${i}" tabindex="0"><button class="tgl" data-rc="${i}" style="color:var(${CT[e.c][2]})" aria-label="${CT[e.c][1]}. Reclassify">${CT[e.c][0]}</button><div class="eb"><b>${e.f}<span class="mo">${e.t}</span></b><small>${e.s}</small><small>${e.p}</small><span class="src">${e.needs_review?"Check lane":(e.source==="ai"?"AI":"Rule")}</span><span class="rsn"> ${escp(e.reason||"")}</span></div><div class="qa"><button data-q="r" data-i="${i}" aria-label="Draft reply">↩</button><button data-q="h" data-i="${i}" aria-label="Snooze">⏾</button><button data-q="t" data-i="${i}" aria-label="Create task">☐</button></div></div>`}).join(''):empty(S.f)}</div><div class="rdw" id="rdr"></div></div>`}else h=`<div class="mn one">${V[m]()}</div>`;
+function draw(){const m=S.v;let h;if(m==='inbox'){const l=L(),ld=!!S.loading,er=S.err;if(l.length&&!l.includes(E[S.sel]))S.sel=E.indexOf(l[0]);h=`<div class="mn"><div class="lsw"><div class="lh"><b>${S.f<0?'All mail':CT[S.f][1]}</b><button class="chip2" data-lane="-1" aria-pressed="${S.f<0}">All</button></div>${ld?skel():er?errBox(er):l.length?l.map(e=>{const i=E.indexOf(e);return `<div class="em ${i===S.sel?'on':''}" data-i="${i}" tabindex="0"><button class="tgl" data-rc="${i}" style="color:var(${CT[e.c][2]})" aria-label="${CT[e.c][1]}. Reclassify">${CT[e.c][0]}</button><div class="eb"><b>${e.f}<span class="mo">${e.t}</span></b><small>${e.s}</small><small>${e.p}</small><span class="src">${e.review?"Check lane":(e.src==="ai"?"AI":e.src==="correct"?"You":"Rule")}</span><span class="rsn"> ${escp(e.reason||"")}</span></div><div class="qa"><button data-q="r" data-i="${i}" aria-label="Draft reply">↩</button><button data-q="h" data-i="${i}" aria-label="Snooze">⏾</button><button data-q="t" data-i="${i}" aria-label="Create task">☐</button></div></div>`}).join(''):empty(S.f)}</div><div class="rdw" id="rdr"></div></div>`}else h=`<div class="mn one">${V[m]()}</div>`;
 $('#ap').innerHTML=rail()+h;if(m==='inbox')rdr();if(V[m+'P'])V[m+'P']()}
 /* reader + draft */
 let tt=0,dtm=[];const clr=()=>{dtm.forEach(clearTimeout);dtm=[]};
-function rdr(){const e=E[S.sel],el=$('#rdr');if(!el)return;if(!e){el.innerHTML='';return}const d=e.d,ln=['Reading the thread','Writing in your tone','Checking your calendar'];
-el.innerHTML=`<div><h3>${e.s}</h3><p class="mo" style="color:var(--dim)">${e.f} · ${e.t}${e.tam===false?'':' am'}</p></div>${e.sched?`<div class="ban"><span>${e.f.split(' ')[0]} wants to meet Thursday</span><button class="b2" data-a="sug">Suggest times <kbd>S</kbd></button></div>`:''}<div class="sm"><h4>Summary</h4><p id="smt">${e.shown?e.sum:''}</p><h4>Asks</h4><div class="ak" id="ak">${e.shown?e.asks.map(a=>`<span class="chip2">${a}</span>`).join(''):''}</div></div>
+function rdr(){const e=E[S.sel],el=$('#rdr');if(!el)return;if(!e){el.innerHTML='';return}if(!e.bodyLoaded&&!DEMO)loadBody(e);const d=e.d,ln=['Reading the thread','Writing in your tone','Checking your calendar'];
+el.innerHTML=`<div><h3>${e.s}</h3><p class="mo" style="color:var(--dim)">${e.f} · ${e.t}${e.tam===false?'':' am'}</p></div>${e.sched?`<div class="ban"><span>${e.f.split(' ')[0]} wants to meet Thursday</span><button class="b2" data-a="sug">Suggest times <kbd>S</kbd></button></div>`:''}<div class="sm"><h4>Message</h4>${e.bodyLoaded?`<div class="mb ${e.bodyOpen?'open':''}" id="mb">${escp(e.body||"(This message has no readable text body.)")}</div>${(e.body||"").length>900?`<div class="mbb"><button class="chip2" data-a="bodyMore">${e.bodyOpen?"Show less":"Show full message"}</button></div>`:""}`:`<div class="mb mo" style="color:var(--dim)">Loading the full message…</div>`}</div><div class="sm"><h4>Summary</h4><p id="smt">${e.shown?e.sum:''}</p><h4>Asks</h4><div class="ak" id="ak">${e.shown?e.asks.map(a=>`<span class="chip2">${a}</span>`).join(''):''}</div></div>
 ${d?`<div class="gt" id="gt" data-s="${d.st}">${d.st==='work'?`<div class="dh"><b>Drafting</b><span class="mo">▌</span></div><div class="scn"><div id="scl">░░░░░░░░░░░░░░░░░░░░░░░░░░░░</div><span id="scx">${ln[0]}</span></div>`:`<div class="dh"><b>Draft reply · in your tone</b><button class="chip2" data-a="edit">✎ Edit</button></div>${e.low&&d.v===0?`<div class="ain">✦ I'm not sure about ${e.low}. Check this part.</div>`:''}<div class="dx" id="dx">${d.txt.replace(e.low&&d.v===0?e.low:'\u0000',m=>`<mark>${m}</mark>`).replace(/\[([^\]]+)\]/g,'<mark class="ph">[$1]</mark>')}</div><div class="dfo"><div class="mo">Sends to: ${e.f} · Subject: Re: ${e.s}</div><div>◆ Asks covered: ${e.asks.map(a=>a+' ✓').join('  ')}</div>${d.warnings?`<div class="mo" style="color:var(--cor);font-size:12.5px">⚠ ${d.warnings}</div>`:""}${d.assumptions?`<div class="mo" style="color:var(--dim);font-size:12.5px">💡 ${d.assumptions}</div>`:""}<div class="dbt"><button class="b2" data-a="regen">Regenerate ▾</button><button class="b2" data-a="short">Shorter</button><button class="b2" data-a="formal">More formal</button><button class="b1" data-a="send" ${d.st==='sent'||d.stream||d.placeholders?'disabled':''}>${d.st==='sent'?'Sent ✓' : d.placeholders?'Fill [brackets]':'Send ▸'}</button></div></div>`}</div>`:`<div><button class="b1" data-a="draft">Draft reply <kbd style="color:var(--ons)">R</kbd></button> <button class="b2" data-a="task">Create task <kbd>T</kbd></button> <button class="b2" data-a="snz">Snooze <kbd>H</kbd></button> <button class="b2" data-a="arc">Archive <kbd>E</kbd></button></div>`}`;
 if(!e.shown){const my=++tt,s=$('#smt');let i=0;if(RM()){e.shown=1;rdr();return}const iv=setInterval(()=>{if(my!==tt||!$('#smt')){clearInterval(iv);return}i++;s.textContent=e.sum.slice(0,i)+(i<e.sum.length?'▌':'');if(i>=e.sum.length){clearInterval(iv);e.shown=1;$('#ak').innerHTML=e.asks.map(a=>`<span class="chip2 stamp">${a}</span>`).join('')}},18)}
 if(d&&d.st==='work'){let k=0,p=0;const iv=setInterval(()=>{const a=$('#scl'),b=$('#scx');if(!a){clearInterval(iv);return}p=(p+2)%28;a.textContent=[...Array(28)].map((_,i)=>{const x=Math.abs(i-p);return x>2?'░':x>1?'▒':x>0?'▓':'█'}).join('');if(++k%12===0&&b)b.textContent=ln[Math.min(2,k/12|0)]},60)}}
@@ -1093,6 +1188,7 @@ V.train=function(){
     <div class="eb"><b>${escp(t.from_name||t.from_email||"Unknown")}</b> <span class="mo">${escp(t.from_email||"")}</span></div>
     <div style="margin-top:6px"><b>${escp(t.subject||"(no subject)")}</b></div>
     <div class="mo" style="margin-top:4px">${escp(t.snippet||"")}</div>
+    ${t.body?`<div class="mb" style="margin-top:8px;max-height:260px">${escp(t.body)}</div>`:""}
   </div>
   <div class="tg2" style="margin-bottom:10px">${lanes.map(l=>`<button class="chip2" data-a="trainLane" data-l="${l[2]}"><kbd>${l[2]}</kbd> ${l[0]} ${l[1]}</button>`).join("")}</div>
   <div class="sr"><button class="b2" data-a="trainSkip">Skip this one</button></div>
@@ -1160,7 +1256,7 @@ V.settings=function(){
 
 const OBT=['Connect','Choose access','Sync','First draft'];let ST={g:0,o:0,gc:0,mc:0,iv:0};
 V.onboard=()=>{const p='▰'.repeat(S.ob+1)+'▱'.repeat(3-S.ob);let b='';
-if(S.ob===0)b=`<h2 class="vt">Connect your email</h2><p class="lead" style="margin-top:0">Pick a provider and your calendar. Read-only is one tap.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin:20px 0"><button class="${ST.g?'b2':'b1'}" data-ob="g">${ST.g?'✓ Gmail connected':'Connect Gmail'}</button><button class="b2" data-ob="o">${ST.o?'✓ Outlook connected':'Connect Outlook'}</button></div><div class="tg2" style="margin:0"><button class="chip2" data-ob="gc" aria-pressed="${!!ST.gc}">Google Calendar</button><button class="chip2" data-ob="mc" aria-pressed="${!!ST.mc}">Microsoft Calendar</button></div>`;
+if(S.ob===0){const g=ST.g||((S.accs||[]).some(a=>a.is_google&&a.status==='connected'));b=`<h2 class="vt">Connect your email</h2><p class="lead" style="margin-top:0">Pick a provider and your calendar. Read-only is one tap.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin:20px 0"><button class="${g?'b2':'b1'}" data-ob="g">${g?'✓ Gmail connected':'Connect Gmail'}</button><button class="b2" data-ob="o">${ST.o?'✓ Outlook connected':'Connect Outlook'}</button></div><div class="tg2" style="margin:0"><button class="chip2" data-ob="gc" aria-pressed="${!!ST.gc}">Google Calendar</button><button class="chip2" data-ob="mc" aria-pressed="${!!ST.mc}">Microsoft Calendar</button></div>`}
 if(S.ob===1)b=`<h2 class="vt">Pick your access level</h2><div class="rg">${[['Read only','Triage and summaries. No drafts.'],['Read and draft','Drafts appear for you to approve.'],['Read, draft, send','Still asks before every send.']].map((o,i)=>`<label class="rd"><input type="radio" name="acc" value="${i}" ${S.acc===i?'checked':''}><span><b>${o[0]}</b><br><span style="color:var(--dim)">${o[1]}</span></span></label>`).join('')}</div><div class="pnl" style="max-width:560px;padding:18px"><h4 class="ttl" style="margin:0 0 8px">What we store</h4><div class="mo" style="line-height:1.9">✓ Labels, summaries, and embeddings<br>✗ Full email bodies beyond processing time<br>✗ Training on your mail</div></div>`;
 if(S.ob===2)b=`<h2 class="vt">Syncing recent mail</h2><div class="mo" id="sy" style="margin:20px 0;font-size:16px">▱▱▱▱▱ 0%</div><div class="mo" id="sc" style="color:var(--dim)">0 messages sorted</div>`;
 if(S.ob===3)b=`<h2 class="vt">Approve your first draft</h2><div class="gt" id="og" data-s="ready" style="max-width:560px"><div class="dh"><b>Draft reply · in your tone</b></div><div class="dx" style="min-height:100px">Hi Maya,\n\nThanks for the nudge. I'll send the signed copy by Thursday.\n\nBest,\n${escp(currentUser().name)}</div><div class="dfo"><div class="mo">Sends to: Maya Ortiz</div><div class="dbt"><button class="b1" data-ob="fin">Send ▸</button></div></div></div>`;
@@ -1177,7 +1273,7 @@ V.onboardP_tick=()=>{
       const g = S.accs.find(a=>a.is_google && a.status==='connected');
       if(g){
         S.syncStarted=1;
-        api('/api/v1/accounts/'+g.id+'/sync',{method:'POST'}).then(r=>{
+        api('/accounts/'+g.id+'/sync',{method:'POST'}).then(r=>{
           if(r&&r.job_id)S.syncJob=r.job_id;
         }).catch(()=>{S.syncJob='failed';});
       } else {
@@ -1186,7 +1282,7 @@ V.onboardP_tick=()=>{
     }
     // Poll the real sync job for progress
     if(S.syncJob && S.syncJob!=='none'){
-      api('/api/v1/jobs/'+S.syncJob).then(r=>{
+      api('/jobs/'+S.syncJob).then(r=>{
         if(r&&r.state==='completed'){
           clearInterval(ST.iv);ST.iv=0;
           S.sync=100;
@@ -1196,12 +1292,14 @@ V.onboardP_tick=()=>{
           $('#sy').textContent='▰▰▰▰▰ 100%';
           $('#sc').textContent=n+' messages synced · '+urg+' urgent';
           const b=$('[data-ob=next]');b&&(b.disabled=false);
+          loadAccounts();loadMail();
         } else if(r&&r.state==='failed'){
           clearInterval(ST.iv);ST.iv=0;
           S.sync=100;
           $('#sy').textContent='▰▰▰▰▰ 100%';
           $('#sc').textContent='Sync finished';
           const b=$('[data-ob=next]');b&&(b.disabled=false);
+          loadMail();
         } else {
           const pct=r?r.percent:0;
           S.sync=pct;
@@ -1247,7 +1345,14 @@ if(x=q('[data-th]'))th(x.dataset.th);
 if(x=q('[data-tk]')){const k=TK[+x.dataset.tk];k.x=!k.x;k.s=0;if(!DEMO&&k.id)api('/tasks/'+k.id,{method:'PATCH',body:{status:k.x?'done':'open'}}).catch(e=>toast(e.message));draw()}
 if(x=q('[data-ts]')){const a=x.dataset.ts,i=+a.slice(1),t=TK[i];if(a[0]==='a'){t.s=0;if(!DEMO&&t.id)api('/tasks/'+t.id+'/accept',{method:'POST'}).catch(e=>toast(e.message));toast('Task added.',0,2400)}if(a[0]==='x'){TK.splice(i,1);if(!DEMO&&t.id)api('/tasks/'+t.id,{method:'DELETE'}).catch(e=>toast(e.message))}if(a[0]==='e'){const n=prompt('Edit task',t.t);if(n){t.t=n;if(!DEMO&&t.id)api('/tasks/'+t.id,{method:'PATCH',body:{title:n}}).catch(e=>toast(e.message))}}draw()}
 if(x=q('[data-sw]')){const k=x.dataset.sw;S[k]=!S[k];if(k==='off')R.dataset.rm=S.off?'1':'';act('Setting changed: '+x.parentElement.firstChild.textContent);if(k==='lrn')patchSettings({learn_style:!!S.lrn});if(k==='off')patchSettings({reduce_motion:!!S.off});draw()}
-if(x=q('[data-ob]')){const k=x.dataset.ob;if(k==='g')ST.g=1;if(k==='o')ST.o=1;if(k==='gc')ST.gc=!ST.gc;if(k==='mc')ST.mc=!ST.mc;if(k==='next'){S.ob++;if(S.ob===2)patchSettings({access_level:['read_only','read_draft','read_draft_send'][S.acc]})}if(k==='back')S.ob--;if(k==='fin'){touch($('#og'),()=>{act('Approved first draft');toast('Sent to Maya. Undo (8s)',()=>{});S.v='inbox';draw()});return}draw()}
+if(x=q('[data-ob]')){const k=x.dataset.ob;
+if(k==='g'){if(!(S.accs||[]).some(a=>a.is_google&&a.status==='connected')){api('/accounts/connect/google').then(d=>{location.href=d.auth_url}).catch(e=>toast(e.message||'Could not start Google connection.'));return}ST.g=1}
+if(k==='o'){toast('Outlook is not supported yet. Connect Gmail for now.',0,3200)}
+if(k==='gc')ST.gc=!ST.gc;if(k==='mc')ST.mc=!ST.mc;
+if(k==='next'){S.ob++;if(S.ob===2){patchSettings({access_level:['read_only','read_draft','read_draft_send'][S.acc]});V.onboardP()}}
+if(k==='back')S.ob--;
+if(k==='fin'){touch($('#og'),()=>{act('Approved first draft');toast('Sent to Maya. Undo (8s)',()=>{});S.v='inbox';loadMail();draw()});return}
+draw()}
 
 if(x=q('[data-w]')){e.preventDefault();if(x.dataset.w==='out'){logoutFlow();return}if(x.dataset.w==='home'){S.v='inbox';S.f=-1;draw()}}
 if(x=q('[data-a]')){const a=x.dataset.a,e0=E[S.sel];
@@ -1257,6 +1362,7 @@ if(a==='regen'){draft(e0,(e0.d.v+1)%3)}if(a==='short'){draft(e0,1)}if(a==='forma
 if(a==='edit'){const d=$('#dx');d.contentEditable=true;d.focus();d.oninput=()=>{e0.d.txt=d.textContent;saveDraft(e0)};toast('Editing. Changes save as you type.',0,2200)}
 if(a==='send')send(e0);
 if(a==='trainLane')saveLane(+x.dataset.l);
+if(a==='bodyMore'){const e1=E[S.sel];if(e1){e1.bodyOpen=!e1.bodyOpen;rdr()}return}
 if(a==='trainNext')loadTrainNext(true);
 if(a==='trainSkip')skipTrain();
 if(a==='meet'){S.meet=!S.meet;draw()}if(a==='chg'){SLOTS=SLOTS.map(s=>[s[0],s[1].replace(/^(\d\d)/,m=>String(+m+1).padStart(2,'0')).replace(/–(\d\d)/,(m,h)=>'–'+String(+h+1).padStart(2,'0')),s[2],s[3]]);draw()}
@@ -1497,6 +1603,7 @@ async function mount() {
   if (!S._done) { S._done = 1; S.v = 'onboard'; S.ob = 0; draw(); } else { S.v = 'inbox'; S.f = -1; draw(); }
   await bootData();
   openStream();
+  startPolling();
   lab();
 }
 
@@ -1536,11 +1643,22 @@ async function boot() {
   }
   const ok = await whoami();
   if (ok) {
-    mount();
+    await mount();
     if (params.get("google_connected") === "1") {
       try { history.replaceState(null, "", location.pathname + location.hash); } catch (_) {}
-      toast("Gmail account connected.", 0, 3000);
-      loadAccounts();
+      toast("Gmail connected. Syncing your inbox…", 0, 3000);
+      loadAccounts().then(async () => {
+        const acct = (S.accs || []).find(a => a.is_google);
+        if (acct) {
+          try {
+            const d = await api("/accounts/" + acct.id + "/sync", { method: "POST" });
+            if (d && d.job_id) await pollJob(d.job_id);
+          } catch (_) {}
+        }
+        await loadAccounts();
+        await loadMail();
+        toast("Inbox ready.", 0, 2500);
+      });
     }
   } else {
     const u = currentUser();

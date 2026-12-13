@@ -41,6 +41,17 @@ def isolate_gemini_budget(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_DAILY_BUDGET", "1000")
 
 
+@pytest.fixture(autouse=True)
+def force_mock_ai(monkeypatch):
+    """Tests never talk to a real model, even if .env says AI_PROVIDER=gemini."""
+    monkeypatch.setenv("AI_PROVIDER", "mock")
+    from app.services import ai
+
+    ai.reset_provider()
+    yield
+    ai.reset_provider()
+
+
 @pytest.fixture
 def app():
     from app import create_app
@@ -55,6 +66,7 @@ def app():
             "TESTING": True,
             "SQLALCHEMY_DATABASE_URI": uri,
             "RATELIMIT_ENABLED": False,
+            "AI_PROVIDER": "mock",
         }
     )
 

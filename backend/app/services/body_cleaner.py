@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import re
 
-# Common signature delimiters.
+# Common signature delimiters. Kept narrow: a line that merely ends with a
+# dash (a bullet, "12 -") is real content, not a signature.
 _SIG_DELIMS = [
-    r"--\s*$",
-    r"__\s*$",
-    r"___\s*$",
-    r"-\s*$",
+    r"^--\s*$",
+    r"^__+\s*$",
+    r"^-\s*$",
     r"^\s*sent from my (iphone|ipad|android)\.?",
     r"^\s*get outlook for",
     r"^\s*this email was scanned",
@@ -42,24 +42,31 @@ _FOOTER_STARTS = (
 _MAX_CHARS = 1500
 
 
+def _is_quoted_header(stripped: str) -> bool:
+    """True for the header line that starts quoted reply history.
+
+    Only real headers: "On Sat, Dec 12, 2026, 6:28 PM X <x@y> wrote:" or an
+    "-----Original Message-----" separator. A sentence like "On Monday we
+    launch" must NOT trigger it (that used to delete the rest of the mail).
+    """
+    low = stripped.lower()
+    if re.search(r"^-{2,}\s*(original message|forwarded message)\s*-{2,}$", low):
+        return True
+    if not re.search(r"\bwrote:\s*$", low):
+        return False
+    return low.startswith("on ") or bool(re.search(r"\b(19|20)\d{2}\b", low))
+
+
 def _strip_quoted_history(text: str) -> str:
-    """Remove quoted reply history (lines starting with > and "On ... wrote:" blocks)."""
+    """Remove quoted reply history ("> lines" and the "On ... wrote:" tail)."""
     lines: list[str] = []
-    skip_block = False
     for line in text.splitlines():
         stripped = line.strip()
         if stripped.startswith(">"):
             continue
-        # "On Mon, Jan 1, at 9:00 AM, Name <email> wrote:" style headers.
-        if re.search(r"\bwrote:?\s*$", stripped, re.I) or re.search(
-            r"\bons?\s+(mon|tue|wed|thu|fri|sat|sun)\b", stripped, re.I
-        ):
-            skip_block = True
-            continue
-        if skip_block:
-            if stripped == "":
-                skip_block = False
-            continue
+        if _is_quoted_header(stripped):
+            # Everything after the header is the quoted message.
+            break
         lines.append(line)
     return "\n".join(lines)
 
@@ -96,8 +103,11 @@ def _strip_footers(text: str) -> str:
     return "\n".join(lines[:keep])
 
 
-def clean_body(raw: str | None) -> str:
-    """Return a cleaned, AI-safe body string (max ~1500 chars)."""
+def clean_body(raw: str | None, max_chars: int = _MAX_CHARS) -> str:
+    """Return cleaned, AI-safe body text (default ~1500 chars).
+
+    Drafts pass a larger ``max_chars`` so the model reads the whole mail.
+    """
     if not raw:
         return ""
     text = _strip_quoted_history(raw)
@@ -107,6 +117,6 @@ def clean_body(raw: str | None) -> str:
     text = re.sub(r"\n{3,}", "\n\n", text)
     text = re.sub(r"[ \t]{2,}", " ", text)
     text = text.strip()
-    if len(text) > _MAX_CHARS:
-        text = text[: _MAX_CHARS - 3].rstrip() + "..."
+    if len(text) > max_chars:
+        text = text[: max_chars - 3].rstrip() + "..."
     return text

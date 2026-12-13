@@ -20,8 +20,10 @@ from app.services.triage import triage_message
 
 GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me"
 
-# Body excerpt length stored per synced message.
-BODY_EXCERPT_CHARS = 1000
+# How much body text we keep. The full text feeds the reader and the draft
+# model; the excerpt is only the list preview.
+MAX_BODY_CHARS = 60_000
+BODY_EXCERPT_CHARS = 2_000
 
 
 def send_gmail(app, account: Account, to: str, subject: str, body: str) -> bool:
@@ -144,17 +146,62 @@ def _decode_b64url(data: str) -> str:
         return ""
 
 
-def _gmail_body(payload: dict) -> str:
-    """Extract plain-text body from a Gmail message payload."""
-    body = payload.get("body", {}) or {}
-    data = body.get("data")
+def _html_to_text(doc: str) -> str:
+    """Turn an HTML mail body into readable plain text (stdlib only)."""
+    import html as _html
+
+    text = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", doc)
+    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    text = re.sub(r"(?i)</(p|div|li|tr|h[1-6])>", "\n", text)
+    text = re.sub(r"(?i)<li\b[^>]*>", "\n• ", text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = _html.unescape(text)
+    text = re.sub(r"[ \t\u00a0]+", " ", text)
+    text = re.sub(r"\n\s*\n\s*\n+", "\n\n", text)
+    return text.strip()
+
+
+def _collect_body_parts(part: dict, plain: list[str], html_parts: list[str]) -> None:
+    """Walk a (possibly nested) Gmail payload and collect text parts."""
+    if not isinstance(part, dict):
+        return
+    mime = (part.get("mimeType") or "").lower()
+    data = (part.get("body") or {}).get("data")
     if data:
-        return _decode_b64url(data)
-    for part in payload.get("parts", []) or []:
-        if part.get("mimeType") == "text/plain":
-            d = (part.get("body", {}) or {}).get("data")
-            if d:
-                return _decode_b64url(d)
+        decoded = _decode_b64url(data)
+        if decoded.strip():
+            if mime == "text/html":
+                html_parts.append(decoded)
+            elif mime in ("text/plain", "") or mime.startswith("text/"):
+                plain.append(decoded)
+    for child in part.get("parts") or []:
+        _collect_body_parts(child, plain, html_parts)
+
+
+def _gmail_body(payload: dict) -> str:
+    """Extract the readable text body from a Gmail message payload.
+
+    Handles nested multipart (mixed → alternative) and HTML-only mail, which
+    is the common case: before this, HTML-only mail produced an empty body and
+    the UI fell back to the 2-line snippet.
+    """
+    plain: list[str] = []
+    html_parts: list[str] = []
+    _collect_body_parts(payload or {}, plain, html_parts)
+    if plain:
+        # De-duplicate identical alternative parts.
+        seen: set[str] = set()
+        chunks: list[str] = []
+        for chunk in plain:
+            key = chunk.strip()
+            if key and key not in seen:
+                seen.add(key)
+                chunks.append(chunk.strip())
+        return "\n\n".join(chunks)
+    for doc in html_parts:
+        text = _html_to_text(doc)
+        if text:
+            return text
     return ""
 
 
@@ -218,6 +265,7 @@ def _sync_messages(app, account: Account, access_token: str, limit: int) -> list
             mr = requests.get(
                 f"{GMAIL_API}/messages/{gmail_id}",
                 headers=_auth_headers(access_token),
+                params={"format": "full"},
                 timeout=20,
             )
         except requests.RequestException:
@@ -235,7 +283,7 @@ def _store_message(app, account: Account, raw: dict, user_id: str) -> Message | 
         return None
 
     already = db.session.query(Message.id).filter_by(
-        provider_message_id=gmail_id
+        provider_message_id=gmail_id, user_id=user_id
     ).first()
     if already:
         return None
@@ -246,8 +294,9 @@ def _store_message(app, account: Account, raw: dict, user_id: str) -> Message | 
     from_name, from_email = _parse_address(from_value)
     subject = _header(headers, "Subject")
     snippet = raw.get("snippet", "") or ""
-    body = _gmail_body(payload)
-    excerpt = body[:BODY_EXCERPT_CHARS] if body else snippet[:BODY_EXCERPT_CHARS]
+    body = _gmail_body(payload).strip()
+    full_body = body[:MAX_BODY_CHARS] if body else ""
+    excerpt = full_body[:BODY_EXCERPT_CHARS] if full_body else snippet[:BODY_EXCERPT_CHARS]
 
     # ---------- v2 signal capture ----------
     list_unsubscribe = bool(_header(headers, "List-Unsubscribe"))
@@ -322,6 +371,7 @@ def _store_message(app, account: Account, raw: dict, user_id: str) -> Message | 
         from_email=from_email,
         snippet=snippet[:1000],
         body_excerpt=excerpt,
+        body_text=full_body or None,
         received_at=received_at or datetime.now(timezone.utc),
         archived=False,
         list_unsubscribe=list_unsubscribe,
@@ -353,7 +403,107 @@ def _store_message(app, account: Account, raw: dict, user_id: str) -> Message | 
         "message_synced",
         f"account {account.id}: {from_name} <{from_email}>",
     )
+
+    # Push the new mail to an open workspace immediately (no refresh needed).
+    try:
+        from app.api.mail import _sse_publish
+
+        _sse_publish(
+            user_id,
+            {
+                "type": "new_mail",
+                "message": {
+                    "id": message.id,
+                    "thread_id": message.thread_id,
+                    "from_name": message.from_name,
+                    "from_email": message.from_email,
+                    "subject": thread.subject,
+                    "snippet": message.snippet,
+                    "category": message.category,
+                    "confidence": message.confidence,
+                    "source": message.source,
+                    "reason": message.reason,
+                    "needs_review": message.needs_review,
+                    "received_at": (
+                        message.received_at.isoformat() if message.received_at else None
+                    ),
+                    "archived": message.archived,
+                    "account_id": message.account_id,
+                },
+            },
+        )
+    except Exception:  # live update must never break a sync
+        pass
     return message
+
+
+def backfill_bodies(
+    app,
+    user_id: str | None = None,
+    account_id: str | None = None,
+    limit: int = 100,
+) -> dict:
+    """Fetch and store full bodies for mail synced before bodies were kept.
+
+    Older rows only carry a 2,000-character excerpt (or the snippet), so they
+    cannot show the whole mail. Re-fetching them from Gmail once fixes that
+    without duplicating messages. Network errors are skipped, never raised.
+    """
+    from app.services.body_cleaner import clean_body
+
+    with app.app_context():
+        q = db.session.query(Message).filter(
+            Message.body_text.is_(None),
+            Message.provider_message_id.is_not(None),
+        )
+        if user_id:
+            q = q.filter(Message.user_id == user_id)
+        if account_id:
+            q = q.filter(Message.account_id == account_id)
+        rows = q.order_by(Message.received_at.desc()).limit(max(1, limit)).all()
+
+        tokens: dict[str, str | None] = {}
+        filled = 0
+        for message in rows:
+            acct = db.session.get(Account, message.account_id) if message.account_id else None
+            if not acct or acct.provider != "google":
+                continue
+            if acct.id not in tokens:
+                tokens[acct.id] = _access_token(app, acct)
+            token = tokens[acct.id]
+            if not token:
+                continue
+            try:
+                resp = requests.get(
+                    f"{GMAIL_API}/messages/{message.provider_message_id}",
+                    headers=_auth_headers(token),
+                    params={"format": "full"},
+                    timeout=20,
+                )
+                if resp.status_code != 200:
+                    continue
+                raw = resp.json() or {}
+                text = _gmail_body(raw.get("payload", {}) or "").strip()
+            except Exception:
+                continue
+            if not text:
+                continue
+            full = text[:MAX_BODY_CHARS]
+            message.body_text = full
+            message.body_excerpt = full[:BODY_EXCERPT_CHARS]
+            cleaned = clean_body(full, max_chars=8000)
+            if cleaned:
+                message.clean_body = cleaned
+            db.session.add(message)
+            filled += 1
+
+        db.session.commit()
+        log_action(
+            user_id or "system",
+            "backfill_bodies",
+            f"filled={filled} scanned={len(rows)}",
+        )
+        return {"scanned": len(rows), "filled": filled}
 
 
 def sync_account(app, user_id: str, account_id: str, limit: int | None = None) -> dict:

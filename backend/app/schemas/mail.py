@@ -25,6 +25,8 @@ class MessageResponse(BaseModel):
     asks: list[str] | None = None
     deadline: str | None = None
     draft_id: str | None = None
+    body: str | None = None
+    subject: str | None = None
 
 
 class MailListResponse(BaseModel):

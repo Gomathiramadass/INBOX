@@ -87,6 +87,24 @@ def test_every_view_has_a_renderer(html: str) -> None:
     assert not missing, f"views with no V.* renderer: {missing}"
 
 
+def test_api_helper_paths_are_not_double_prefixed(html: str) -> None:
+    """`api()` already adds /api/v1; a second prefix 404s (and froze onboarding)."""
+    assert "api('/api/v1" not in html
+    assert 'api("/api/v1' not in html
+
+
+def test_reader_loads_full_body_and_inbox_self_refreshes(html: str) -> None:
+    """Long mails need a full-body fetch, and new mail needs no manual reload."""
+    assert "async function loadBody" in html
+    assert 'data-a="bodyMore"' in html
+    assert "Loading the full message" in html
+    assert "async function refreshMail" in html
+    assert "function startPolling" in html
+    assert "startPolling()" in html
+    # SSE must be opened for the workspace (live push from sync).
+    assert "new EventSource" in html
+
+
 def test_no_stale_drive_paths_in_source() -> None:
     """The app lives on C:\\INBOX; D:\\INBOX copies caused silent regressions."""
     root = HTML_PATH.parent
