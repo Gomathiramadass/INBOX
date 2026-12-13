@@ -47,7 +47,10 @@ from app.jobs.sync import SYNC_JOBS, schedule_sync
 
 bp = Blueprint("accounts", __name__)
 
-# OAuth CSRF states: user_id -> state (single-process dev server).
+# OAuth CSRF states: state -> user_id (single-process dev server).
+# Keyed by state (not user_id) so the callback can identify the user
+# without relying on the JWT cookie, which browsers often drop on the
+# cross-site redirect back from Google's account picker.
 CONNECT_STATES: dict[str, str] = {}
 
 
@@ -70,7 +73,7 @@ def connect_google():
     if not current_app.config.get("GOOGLE_CLIENT_ID"):
         return _err("not_configured", "Google OAuth is not configured.", 503)
     state = str(uuid.uuid4())
-    CONNECT_STATES[user_id] = state
+    CONNECT_STATES[state] = user_id
     auth_url = authorization_url(state)
     log_action(user_id, "oauth_connect_started", "google")
     return (
@@ -80,23 +83,19 @@ def connect_google():
 
 
 @bp.get("/accounts/callback/google")
-@jwt_required()
 def callback_google():
-    user_id = get_jwt_identity()
     state = request.args.get("state")
     code = request.args.get("code")
     error = request.args.get("error")
     frontend = current_app.config.get("FRONTEND_ORIGIN", "/")
     if error:
-        log_action(user_id, "oauth_cancelled", f"google: {error}")
+        log_action("unknown", "oauth_cancelled", f"google: {error}")
         return redirect(f"{frontend}?google_error={error}")
-    expected = CONNECT_STATES.pop(user_id, None)
-    if not state or state != expected:
-        log_action(
-            user_id,
-            "oauth_state_mismatch",
-            f"google: expected={expected}, got={state}",
-        )
+    # Identify the user from the OAuth state token (the JWT cookie is often
+    # not sent by browsers on the cross-site redirect back from Google).
+    user_id = CONNECT_STATES.pop(state, None) if state else None
+    if not user_id:
+        log_action("unknown", "oauth_state_mismatch", f"google: state={state}")
         return redirect(f"{frontend}?google_error=state_expired")
     if not code:
         return _err("invalid_request", "Missing authorization code.", 400)

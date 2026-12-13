@@ -191,7 +191,7 @@ def test_callback_stores_encrypted_tokens_and_creates_account(app, client, monke
         user_row = db.session.execute(
             select(User).filter_by(email=ALICE)
         ).scalar_one()
-    accounts_mod.CONNECT_STATES[user_row.id] = "csrf-state-123"
+    accounts_mod.CONNECT_STATES["csrf-state-123"] = user_row.id
 
     monkeypatch.setattr(
         accounts_mod,
