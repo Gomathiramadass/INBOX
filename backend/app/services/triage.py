@@ -362,6 +362,7 @@ def record_triage_correction(
     new_lane: int,
     from_email: str | None = None,
     subject: str | None = None,
+    predicted_lane: int | None = None,
 ) -> None:
     """Record a user correction to triage (reclassification)."""
     from app.services.sender_stats import update_sender_stats
@@ -370,7 +371,10 @@ def record_triage_correction(
     if from_email:
         update_sender_stats(user_id, from_email, reclassified=True)
 
-    record_correction(user_id, message_id, new_lane, from_email, subject)
+    record_correction(
+        user_id, message_id, new_lane, from_email, subject,
+        predicted_lane=predicted_lane,
+    )
 
     # Update the message's category
     msg = db.session.get(Message, message_id)

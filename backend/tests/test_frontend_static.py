@@ -1,0 +1,133 @@
+"""Static guards for the single-file frontend.
+
+These exist because a broken JS string in InboxPilot.html silently kills the
+entire app script: the landing page still renders, but every click falls back
+to the browser default (the page scrolls) because no listeners were attached.
+Run on every test suite so that can never ship unnoticed again.
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+HTML_PATH = Path(__file__).resolve().parents[2] / "InboxPilot.html"
+
+
+def _scripts(html: str) -> list[str]:
+    return re.findall(
+        r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.S | re.I
+    )
+
+
+@pytest.fixture(scope="module")
+def html() -> str:
+    assert HTML_PATH.is_file(), f"Frontend not found at {HTML_PATH}"
+    return HTML_PATH.read_text(encoding="utf-8")
+
+
+def test_frontend_exists_and_has_app_script(html: str) -> None:
+    blocks = _scripts(html)
+    assert len(blocks) >= 5
+    assert any("document.addEventListener('click'" in b for b in blocks)
+
+
+def test_every_inline_script_parses(tmp_path: Path, html: str) -> None:
+    """Compile each inline block as a classic script, like a browser does.
+
+    ``node --check`` wraps files as CommonJS, which wrongly allows a top-level
+    ``return``; ``vm.Script`` does not, so it matches browser behaviour.
+    """
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed; cannot syntax-check the frontend")
+
+    checker = (
+        "const vm=require('vm'),fs=require('fs');"
+        "const code=fs.readFileSync(process.argv[1],'utf8');"
+        "try{new vm.Script(code,{filename:process.argv[1]})}"
+        "catch(e){console.error(e.message);process.exit(1)}"
+    )
+
+    blocks = _scripts(html)
+    failures: list[str] = []
+    for index, code in enumerate(blocks, 1):
+        target = tmp_path / f"block_{index}.js"
+        target.write_text(code, encoding="utf-8")
+        proc = subprocess.run(
+            [node, "-e", checker, str(target)],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            failures.append(f"block {index}:\n{proc.stderr.strip()}")
+
+    assert not failures, "Frontend JS does not parse:\n\n" + "\n\n".join(failures)
+
+
+def test_every_data_a_action_has_a_handler(html: str) -> None:
+    actions = set(re.findall(r'data-a="([a-zA-Z0-9_-]+)"', html))
+    assert actions, "no data-a actions found"
+    handlers = set(re.findall(r"a\s*===\s*'([a-zA-Z0-9_-]+)'", html))
+    handlers |= set(re.findall(r'a\s*===\s*"([a-zA-Z0-9_-]+)"', html))
+    missing = sorted(actions - handlers)
+    assert not missing, f"buttons with no click handler: {missing}"
+
+
+def test_every_view_has_a_renderer(html: str) -> None:
+    views = set(re.findall(r'data-v="([a-zA-Z0-9_-]+)"', html))
+    views |= set(re.findall(r"\bgo\('([a-zA-Z0-9_-]+)'\)", html))
+    renderers = set(re.findall(r"V\.([a-zA-Z0-9_]+)\s*=", html))
+    missing = sorted(views - renderers)
+    assert not missing, f"views with no V.* renderer: {missing}"
+
+
+def test_no_stale_drive_paths_in_source() -> None:
+    """The app lives on C:\\INBOX; D:\\INBOX copies caused silent regressions."""
+    root = HTML_PATH.parent
+    offenders: list[str] = []
+    for path in [HTML_PATH, *sorted((root / "backend" / "scripts").glob("*.py"))]:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if re.search(r"[Dd]:\\\\INBOX|[Dd]:/INBOX", text):
+            offenders.append(str(path))
+    assert not offenders, f"files still point at the abandoned D: drive: {offenders}"
+
+
+def test_iife_functions_used_in_other_blocks_are_exported(html: str) -> None:
+    """A helper declared inside an IIFE is invisible to the other script blocks.
+
+    The click handler lives in block 1 while auth helpers live in a later IIFE.
+    Calling one without ``window.X = X`` throws a ReferenceError *inside the
+    handler*, so the button silently does nothing (Sign out did exactly this).
+    """
+    blocks = _scripts(html)
+    exports = set(re.findall(r"window\.([A-Za-z_$][\w$]*)\s*=", html))
+
+    local_only: set[str] = set()
+    for code in blocks:
+        stripped = code.strip()
+        if not (stripped.startswith("(()=>") or stripped.startswith("(function")):
+            continue
+        for match in re.finditer(
+            r"(?<![=(,:=?!&|])\bfunction\s+([A-Za-z_$][\w$]*)\s*\(", code
+        ):
+            local_only.add(match.group(1))
+
+    unresolved: list[str] = []
+    for name in sorted(local_only - exports):
+        for index, code in enumerate(blocks, 1):
+            if re.search(r"\bfunction\s+" + re.escape(name) + r"\s*\(", code):
+                continue
+            if re.search(r"(?<![\w$.])" + re.escape(name) + r"\s*\(", code):
+                unresolved.append(f"{name} (block {index})")
+                break
+
+    assert not unresolved, (
+        "function declared inside an IIFE is called from another script block "
+        "without an export; add window.<name> = <name>:\n" + "\n".join(unresolved)
+    )

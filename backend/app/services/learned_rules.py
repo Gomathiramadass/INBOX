@@ -25,6 +25,7 @@ def record_correction(
     lane: int,
     from_email: str | None = None,
     subject: str | None = None,
+    predicted_lane: int | None = None,
 ) -> None:
     """Record a user correction. After 2 consistent corrections, confirm a
     learned rule and add to corrected_mail for few-shot similarity."""
@@ -34,14 +35,12 @@ def record_correction(
     email, domain, subject_pattern = _key_parts(from_email, subject)
 
     # Record the label
-    label = (
-        _db.session.query(LearnedRule.__table__.columns.label)  # noqa: F841
-    )  # placeholder, not used
     _db.session.add(
         Label(
             user_id=user_id,
             message_id=message_id,
             lane=lane,
+            predicted_lane=predicted_lane,
             source="correct",
         )
     )

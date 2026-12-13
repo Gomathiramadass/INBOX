@@ -68,6 +68,7 @@ class Label(db.Model):
     user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     message_id: Mapped[str] = mapped_column(String(36), ForeignKey("messages.id", ondelete="CASCADE"), nullable=False, index=True)
     lane: Mapped[int] = mapped_column(Integer, nullable=False)
+    predicted_lane: Mapped[int | None] = mapped_column(Integer, nullable=True)  # model's guess before the label
     source: Mapped[str] = mapped_column(String(20), nullable=False)  # "train" | "correct"
     created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

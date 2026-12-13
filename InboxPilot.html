@@ -736,7 +736,7 @@ async function loadAccuracy() {
   try {
     const d = await api("/accuracy");
     if (d) S.accData = d;
-    if (S.v === "accuracy") rdr();
+    if (S.v === "accuracy") draw();
   } catch (_) {}
 }
 
@@ -889,7 +889,7 @@ const mclose=()=>$('#md')?.remove();
 const rail=()=>`<nav class="rl" aria-label="Main"><div class="rlh">✈ <span>InboxPilot</span></div>${CT.map((c,i)=>`<button class="ri ${S.v==='inbox'&&S.f===i?'on':''}" data-lane="${i}" aria-label="${c[1]}"><span style="color:var(${c[2]})">${c[0]}</span><span class="rn">${c[1]}</span><b>${CN[i]}</b></button>`).join('')}<hr>${[['tasks','☐','Tasks',TK.filter(t=>!t.x).length],['digest','☀','Digest',''],['insights','▁▃▅','Insights',''],['sched','◷','Scheduling',''],['settings','⚙','Settings',''],['onboard','✈','Connect','']].map(a=>`<button class="ri ${S.v===a[0]?'on':''}" data-v="${a[0]}" aria-label="${a[2]}"><span>${a[1]}</span><span class="rn">${a[2]}</span><b>${a[3]}</b></button>`).join('')}<div class="rf"><button class="ri" data-a="pal" style="padding:0"><span class="mo">⌘K</span><span class="rn">Search</span></button><div class="rn" style="margin-top:8px">Saved <b id="sv">3h 20m</b></div></div></nav>`;
 const empty=(lane)=>`<div style="padding:30px"><pre class="asc" aria-hidden="true">      ·          ╱▏\n  ·          ╱╱  ▏\n        ·╱╱╱────╯   ·</pre><p><b>${lane===4?'Nothing low priority.':"You're clear."}</b> ${lane===4?'Everything here already has a home.':'Nothing needs a reply.'}</p></div>`;
 const L=()=>E.filter((e,i)=>!S.gone[i]&&(S.f<0||e.c===S.f));
-function draw(){const m=S.v;let h;if(m==='inbox'){const l=L(),ld=!!S.loading,er=S.err;if(l.length&&!l.includes(E[S.sel]))S.sel=E.indexOf(l[0]);h=`<div class="mn"><div class="lsw"><div class="lh"><b>${S.f<0?'All mail':CT[S.f][1]}</b><button class="chip2" data-lane="-1" aria-pressed="${S.f<0}">All</button></div>${ld?skel():er?errBox(er):l.length?l.map(e=>{const i=E.indexOf(e);return `<div class="em ${i===S.sel?'on':''}" data-i="${i}" tabindex="0"><button class="tgl" data-rc="${i}" style="color:var(${CT[e.c][2]})" aria-label="${CT[e.c][1]}. Reclassify">${CT[e.c][0]}</button><div class="eb"><b>${e.f}<span class="mo">${e.t}</span></b><small>${e.s}</small><small>${e.p}</small><span class="src">${e.source==="ai"?"AI":"Rule"}</span><span class="rsn"> ${escp(e.reason||"")}</span></div><div class="qa"><button data-q="r" data-i="${i}" aria-label="Draft reply">↩</button><button data-q="h" data-i="${i}" aria-label="Snooze">⏾</button><button data-q="t" data-i="${i}" aria-label="Create task">☐</button></div></div>`}).join(''):empty(S.f)}</div><div class="rdw" id="rdr"></div></div>`}else h=`<div class="mn one">${V[m]()}</div>`;
+function draw(){const m=S.v;let h;if(m==='inbox'){const l=L(),ld=!!S.loading,er=S.err;if(l.length&&!l.includes(E[S.sel]))S.sel=E.indexOf(l[0]);h=`<div class="mn"><div class="lsw"><div class="lh"><b>${S.f<0?'All mail':CT[S.f][1]}</b><button class="chip2" data-lane="-1" aria-pressed="${S.f<0}">All</button></div>${ld?skel():er?errBox(er):l.length?l.map(e=>{const i=E.indexOf(e);return `<div class="em ${i===S.sel?'on':''}" data-i="${i}" tabindex="0"><button class="tgl" data-rc="${i}" style="color:var(${CT[e.c][2]})" aria-label="${CT[e.c][1]}. Reclassify">${CT[e.c][0]}</button><div class="eb"><b>${e.f}<span class="mo">${e.t}</span></b><small>${e.s}</small><small>${e.p}</small><span class="src">${e.needs_review?"Check lane":(e.source==="ai"?"AI":"Rule")}</span><span class="rsn"> ${escp(e.reason||"")}</span></div><div class="qa"><button data-q="r" data-i="${i}" aria-label="Draft reply">↩</button><button data-q="h" data-i="${i}" aria-label="Snooze">⏾</button><button data-q="t" data-i="${i}" aria-label="Create task">☐</button></div></div>`}).join(''):empty(S.f)}</div><div class="rdw" id="rdr"></div></div>`}else h=`<div class="mn one">${V[m]()}</div>`;
 $('#ap').innerHTML=rail()+h;if(m==='inbox')rdr();if(V[m+'P'])V[m+'P']()}
 /* reader + draft */
 let tt=0,dtm=[];const clr=()=>{dtm.forEach(clearTimeout);dtm=[]};
@@ -1084,51 +1084,77 @@ V.settings=()=>{
 // ── Train screen (Prompt 5: label emails for accuracy measurement) ──
 V.train=function(){
   const t=S.trainMsg;
-  if(!t)return '<div class="mn one"><h2 class="vt">Train the triage AI</h2><p class="mo">Train the AI by labeling emails. Press 0-4 for lanes, or skip.</p><div class="sr"><button class="b1" data-a="trainNext">Next message</button></div><div class="mo">Labels saved: '+(S.trainCount||0)+'</div></div>';
-  const lanes=[['▲','Urgent',0],['◆','Needs reply',1],['●','FYI',2],['▤','Newsletter',3],['▪','Low priority',4]];
-  return '<div class="mn one"><h2 class="vt">Train the triage AI</h2><p class="mo">Label this email. Press 0-4 for lanes, or skip.</p><div class="em" style="padding:14px;border:1px solid var(--line);border-radius:10px;margin-bottom:14px"><div class="eb"><b>'+escp(t.from_name)+'</b><span class="mo">'+escp(t.from_email)+'</span></div><small>'+escp(t.subject)+'</span></div><div class="tg2" style="margin-bottom:14px">'+lanes.map(function(l){return '<button class="chip2 '+(S.trainLane===l[2]?'on':'')+" data-a="trainLane" data-l="'+l[2]+'">'+l[0]+' '+l[1]+'</button>'}).join('')+'<button class="b2" data-a="trainSkip">Skip</button></div><div class="mo">Labels saved: '+(S.trainCount||0)+'</div></div>';
+  if(!t){
+    return `<h2 class="vt">Train the triage AI</h2><p class="lead" style="margin-top:0">${S.trainDone?'No unlabeled mail left. New mail will appear here.':'Loading a message…'}</p><div class="sr"><button class="b1" data-a="trainNext">Check for mail</button></div><p class="mo">Labels saved: ${S.trainCount||0}</p>`;
+  }
+  const lanes=[["▲","Urgent",0],["◆","Needs reply",1],["●","FYI",2],["▤","Newsletter",3],["▫","Low priority",4]];
+  return `<h2 class="vt">Train the triage AI</h2><p class="mo">Which lane does this really belong in? Press 0-4 or click a lane.</p>
+  <div class="em" style="padding:14px;border:1px solid var(--line);border-radius:10px;margin-bottom:14px;display:block">
+    <div class="eb"><b>${escp(t.from_name||t.from_email||"Unknown")}</b> <span class="mo">${escp(t.from_email||"")}</span></div>
+    <div style="margin-top:6px"><b>${escp(t.subject||"(no subject)")}</b></div>
+    <div class="mo" style="margin-top:4px">${escp(t.snippet||"")}</div>
+  </div>
+  <div class="tg2" style="margin-bottom:10px">${lanes.map(l=>`<button class="chip2" data-a="trainLane" data-l="${l[2]}"><kbd>${l[2]}</kbd> ${l[0]} ${l[1]}</button>`).join("")}</div>
+  <div class="sr"><button class="b2" data-a="trainSkip">Skip this one</button></div>
+  <p class="mo">Labels saved: ${S.trainCount||0}</p>`;
 };
 
-V.trainP=function(){
-  if(S.v!=='train')return;
-  if(!S.trainMsg){loadTrainNext();}
-};
-
-async function loadTrainNext(){
+async function loadTrainNext(announce){
   try{
-    const d=await api('/labels/train');
-    if(d&&d.message){S.trainMsg=d.message;S.trainLane=null;rdr();return}
-    S.trainMsg=null;rdr();toast('All messages labeled! Check Accuracy in Insights.',0,4000);
-  }catch(e){toast('Could not load training message.',0,3000);}
+    const skip=(S.trainSkip||[]).slice(-200).join(",");
+    const d=await api("/labels/train"+(skip?"?skip="+encodeURIComponent(skip):""));
+    if(typeof d.label_count==="number")S.trainCount=d.label_count;
+    if(d&&d.message){S.trainMsg=d.message;S.trainDone=false;draw();return}
+    S.trainMsg=null;S.trainDone=true;
+    if(S.v==="train")draw();
+    if(announce)toast("No more unlabeled mail. New mail will appear here.",0,4000);
+  }catch(e){
+    if(announce)toast(e.message||"Could not load a training message.",0,3000);
+  }
+}
+
+function skipTrain(){
+  if(!S.trainMsg){loadTrainNext(true);return}
+  S.trainSkip=(S.trainSkip||[]).concat(S.trainMsg.id);
+  S.trainMsg=null;draw();loadTrainNext(false);
 }
 
 async function saveLane(lane){
-  if(!S.trainMsg)return;
+  if(!S.trainMsg||!(lane>=0&&lane<=4))return;
+  const id=S.trainMsg.id;
   try{
-    await api('/labels',{method:'POST',body:{message_id:S.trainMsg.id,lane:lane}});
+    await api("/labels",{method:"POST",body:{message_id:id,lane:lane}});
     S.trainCount=(S.trainCount||0)+1;
-    S.trainMsg=null;S.trainLane=null;rdr();loadTrainNext();
-  }catch(e){toast('Could not save label.',0,3000);}
+    S.lastLane=lane;
+    S.trainMsg=null;draw();loadTrainNext(false);
+    toast("Saved as "+(LANE_NAMES[lane]||"")+".",0,1800);
+  }catch(e){toast(e.message||"Could not save label.",0,3000)}
 }
 
 // ── Accuracy dashboard ──
 V.accuracy=function(){
-  if(!S.accData)return '<div class="mn one"><h2 class="vt">Triage Accuracy</h2><p class="mo">Loading accuracy data...</p><div class="mo">Label some emails in Settings'+'’'+' Train to see your accuracy.</div></div>';
+  if(!S.accData)return `<h2 class="vt">Triage Accuracy</h2><p class="mo">Loading accuracy data…</p>`;
   const d=S.accData;
-  if(d.total===0)return '<div class="mn one"><h2 class="vt">Triage Accuracy</h2><p class="mo">No labels yet.</p><p class="mo">Go to Settings'+'’'+' Train to label emails and see your accuracy.</p></div>';
+  const pct=v=>Math.round((v||0)*100)+"%";
+  if(!d.total)return `<h2 class="vt">Triage Accuracy</h2><p class="lead" style="margin-top:0">No labels yet.</p><p class="mo">Go to Settings → Train, label a few emails, then come back here.</p><div class="sr"><button class="b1" data-v="train">Start training</button></div>`;
+  const names=["urgent","needs_reply","fyi","newsletter","low"];
   const lm=d.lane_metrics||{};
-  const rows=["urgent","needs_reply","fyi","newsletter","low"].map(function(l){
-    const m=lm[l]||{precision:0,recall:0,f1:0,support:0};
-    return '<tr><td>'+l+'</td><td>'+m.precision+'</td><td>'+m.recall+'</td><td>'+m.f1+'</td><td>'+m.support+'</td></tr>';
-  }).join('');
-  return '<div class="mn one"><h2 class="vt">Triage Accuracy</h2><div class="num3"><div><b>'+(d.accuracy*100).toFixed(0)+'%</b><small>Overall accuracy</small></div><div><b>'+(d.urgent_recall*100).toFixed(0)+'%</b><small>Urgent recall</small></div><div><b>'+(d.confident_accuracy*100).toFixed(0)+'%</b><small>Confident mail accuracy</small></div></div><div class="sr"><span>Needs review</b>'+(d.needs_review_pct*100).toFixed(0)+'%</span></div><table style="width:100%;border-collapse:collapse;margin-top:14px"><tr><th>Lane</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr>'+rows+'</table><h4 class="ttl" style="margin-top:22px">Recent labels</h4><div class="lg">'+(d.recent_labels||[]).map(function(l){return l.from_name+' <'+escp(l.from_email)+'> → '+LANE_NAMES[l.predicted]+' (gold: '+LANE_NAMES[l.gold]+')';}).join('<br>')||'<p class="mo">No recent labels.</p>'+"</div></div>";
+  const rows=names.map(l=>{const m=lm[l]||{precision:0,recall:0,f1:0,support:0};return `<tr><td>${l.replace("_"," ")}</td><td>${pct(m.precision)}</td><td>${pct(m.recall)}</td><td>${pct(m.f1)}</td><td>${m.support}</td></tr>`}).join("");
+  const conf=(d.confusion&&Object.keys(d.confusion).length)?`<h4 class="ttl" style="margin-top:22px">Confusion matrix</h4><table style="width:100%;border-collapse:collapse;font-size:13px"><tr><th></th>${names.map(n=>`<th>${n.slice(0,4)}</th>`).join("")}</tr>${names.map(g=>`<tr><td>${g.slice(0,4)}</td>${names.map(p2=>`<td>${(d.confusion[g]||{})[p2]||0}</td>`).join("")}</tr>`).join("")}</table><p class="mo">Rows = what you said, columns = what the AI predicted.</p>`:"";
+  const recent=(d.recent_labels||[]).map(l=>`${escp(l.from_name||l.from_email||"Unknown")} → ${LANE_NAMES[l.predicted]||"?"} <span class="mo">(you said ${LANE_NAMES[l.gold]||"?"})</span>`).join("<br>");
+  return `<h2 class="vt">Triage Accuracy</h2>
+  <div class="num3"><div><b>${pct(d.accuracy)}</b><small>Overall accuracy</small></div><div><b>${pct(d.urgent_recall)}</b><small>Urgent recall</small></div><div><b>${pct(d.confident_accuracy)}</b><small>Confident mail accuracy</small></div></div>
+  <div class="sr"><span>Needs review</span><b>${pct(d.needs_review_pct)}</b></div>
+  <table style="width:100%;border-collapse:collapse;margin-top:14px"><tr><th>Lane</th><th>Precision</th><th>Recall</th><th>F1</th><th>Labels</th></tr>${rows}</table>
+  ${conf}
+  <h4 class="ttl" style="margin-top:22px">Recent labels</h4><div class="lg">${recent||`<p class="mo">No recent labels.</p>`}</div>`;
 };
 
 // Add Train and Accuracy to settings
 const origSettings=V.settings;
 V.settings=function(){
   const base=origSettings();
-  const trainSection='<div class="sr"><span>Train the AI</span><button class="b2" data-v="train">Train triage ('+(S.trainCount||0)+' labeled)</button></div><div class="sr"><span>Accuracy dashboard</span><button class="b2" data-v="accuracy">View accuracy</button></div>';
+  const trainSection='<div class="sr"><span>Train the AI</span><button class="b2" data-v="train">Train triage</button></div><div class="sr"><span>Accuracy dashboard</span><button class="b2" data-v="accuracy">View accuracy</button></div>';
   return base.replace('<div class="sr"><span>Appearance</span>',trainSection+'<div class="sr"><span>Appearance</span>');
 };
 
@@ -1221,12 +1247,8 @@ if(x=q('[data-th]'))th(x.dataset.th);
 if(x=q('[data-tk]')){const k=TK[+x.dataset.tk];k.x=!k.x;k.s=0;if(!DEMO&&k.id)api('/tasks/'+k.id,{method:'PATCH',body:{status:k.x?'done':'open'}}).catch(e=>toast(e.message));draw()}
 if(x=q('[data-ts]')){const a=x.dataset.ts,i=+a.slice(1),t=TK[i];if(a[0]==='a'){t.s=0;if(!DEMO&&t.id)api('/tasks/'+t.id+'/accept',{method:'POST'}).catch(e=>toast(e.message));toast('Task added.',0,2400)}if(a[0]==='x'){TK.splice(i,1);if(!DEMO&&t.id)api('/tasks/'+t.id,{method:'DELETE'}).catch(e=>toast(e.message))}if(a[0]==='e'){const n=prompt('Edit task',t.t);if(n){t.t=n;if(!DEMO&&t.id)api('/tasks/'+t.id,{method:'PATCH',body:{title:n}}).catch(e=>toast(e.message))}}draw()}
 if(x=q('[data-sw]')){const k=x.dataset.sw;S[k]=!S[k];if(k==='off')R.dataset.rm=S.off?'1':'';act('Setting changed: '+x.parentElement.firstChild.textContent);if(k==='lrn')patchSettings({learn_style:!!S.lrn});if(k==='off')patchSettings({reduce_motion:!!S.off});draw()}
-if(x=q('[data-ob]')){const k=x.dataset.ob;if(k==='g')ST.g=1;if(k==='o')ST.o=1;if(k==='gc')ST.gc=!ST.gc;if(k==='mc')ST.mc=!ST.mc;if(k==='next'){S.ob++;if(S.ob===2)patchSettings({access_level:['read_only','read_draft','read_draft_send'][S.acc]})}if(k==='back')S.ob--;if(k==='fin'){touch($('#og'),()=>{act('Approved first draft');toast('Sent to Maya. Undo (8s)',()=>{});S.v='inbox';draw()});return}draw()
+if(x=q('[data-ob]')){const k=x.dataset.ob;if(k==='g')ST.g=1;if(k==='o')ST.o=1;if(k==='gc')ST.gc=!ST.gc;if(k==='mc')ST.mc=!ST.mc;if(k==='next'){S.ob++;if(S.ob===2)patchSettings({access_level:['read_only','read_draft','read_draft_send'][S.acc]})}if(k==='back')S.ob--;if(k==='fin'){touch($('#og'),()=>{act('Approved first draft');toast('Sent to Maya. Undo (8s)',()=>{});S.v='inbox';draw()});return}draw()}
 
-if(a==='trainLane'){const l=+x.dataset.l;S.trainLane=l;rdr();}
-if(a==='trainNext'){loadTrainNext();}
-if(a==='trainSkip'){if(S.trainMsg){saveLane(-1);}}
-if(a>='0'&&a<='4'){if(S.v==='train'){saveLane(+a);}}
 if(x=q('[data-w]')){e.preventDefault();if(x.dataset.w==='out'){logoutFlow();return}if(x.dataset.w==='home'){S.v='inbox';S.f=-1;draw()}}
 if(x=q('[data-a]')){const a=x.dataset.a,e0=E[S.sel];
 if(a==='pal')pal();if(a==='theme')th();if(a==='sug'){S.v='sched';draw()}if(a==='urg'){S.v='inbox';S.f=0;S.sel=0;draw()}
@@ -1234,6 +1256,9 @@ if(a==='draft')draft(e0);if(a==='task')mkTask(e0);if(a==='snz')snz();if(a==='arc
 if(a==='regen'){draft(e0,(e0.d.v+1)%3)}if(a==='short'){draft(e0,1)}if(a==='formal'){draft(e0,2)}
 if(a==='edit'){const d=$('#dx');d.contentEditable=true;d.focus();d.oninput=()=>{e0.d.txt=d.textContent;saveDraft(e0)};toast('Editing. Changes save as you type.',0,2200)}
 if(a==='send')send(e0);
+if(a==='trainLane')saveLane(+x.dataset.l);
+if(a==='trainNext')loadTrainNext(true);
+if(a==='trainSkip')skipTrain();
 if(a==='meet'){S.meet=!S.meet;draw()}if(a==='chg'){SLOTS=SLOTS.map(s=>[s[0],s[1].replace(/^(\d\d)/,m=>String(+m+1).padStart(2,'0')).replace(/–(\d\d)/,(m,h)=>'–'+String(+h+1).padStart(2,'0')),s[2],s[3]]);draw()}
 if(a==='opts'){const id=SLOT_IDS[S.slot];if(!DEMO&&id){act('Sent meeting options');api('/slots/'+id+'/send-options',{method:'POST'}).then(()=>toast('Options sent to Dev. Nothing is added until Dev accepts.',0,4000)).catch(e=>toast(e.message))}else{act('Sent meeting options to Dev');toast('Options sent to Dev. Nothing is added until Dev accepts.',0,4000)}}
 if(a==='gconnect'){api('/accounts/connect/google').then(d=>{location.href=d.auth_url}).catch(e=>toast(e.message||'Could not start Google connection.'))}
@@ -1251,6 +1276,7 @@ if(a==='mgs'){const g=$('#mg');if(g.dataset.s==='ready')touch(g,()=>{g.dataset.s
 document.addEventListener('change',e=>{if(e.target.name==='acc'){S.acc=+e.target.value;act('Access level changed')}if(e.target.id==='ret'){S.ret=e.target.value;act('Retention changed');patchSettings({retention:e.target.value})}});
 addEventListener('keydown',e=>{const k=e.key,mc=e.ctrlKey||e.metaKey;if(mc&&k.toLowerCase()==='k'){e.preventDefault();$('#md')?pal():pal();return}if(k==='Escape'){mclose();return}
 if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable||$('#md'))return;if(k==='?'){keys();return}
+if(S.v==='train'){if(/^[0-4]$/.test(k)){e.preventDefault();saveLane(+k);return}if(k==='s'){e.preventDefault();skipTrain();return}}
 if(S.v!=='inbox'){if(S.v==='tasks'&&k==='a'){TK.forEach(t=>t.s=0);draw()}return}
 const l=L(),i=l.indexOf(E[S.sel]),e0=E[S.sel];
 if(k==='j'&&i<l.length-1){S.sel=E.indexOf(l[i+1]);draw()}else if(k==='k'&&i>0){S.sel=E.indexOf(l[i-1]);draw()}else if(!e0)return;
@@ -1362,6 +1388,8 @@ function currentUser() {
   if (!u || !u.email) return { name: "You", email: "you@studio.com" };
   return { name: u.name || String(u.email).split("@")[0] || "You", email: u.email };
 }
+// Views live in the first script block; expose this so they can read the user.
+window.currentUser = currentUser;
 
 async function loginFlow(email, password, name, isRegister) {
   if (DEMO) {
@@ -1526,6 +1554,7 @@ async function boot() {
 /* expose to the page-level click handler */
 window.signedIn = signedIn;
 window.authRequired = authRequired;
+window.logoutFlow = logoutFlow;
 window.openWorkspace = () => fly(innerWidth/2, innerHeight/2, currentUser().name, mount);
 boot();
 })();
@@ -1602,7 +1631,7 @@ document.addEventListener('drop',e=>{const c=e.target.closest?.('.kc');if(c&&dr!
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){cz.hidden=true;$('#al')?.remove()}const k=e.target.closest?.('.kd');if(k&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){const c=+k.dataset.c+(e.key==='ArrowRight'?1:-1);if(c>=0&&c<4){e.preventDefault();mv(+k.dataset.bi,c,ctr(k))}}});
 })();
 </script>
-<script>
+<script>(()=>{
 const hero=$('.hero'),h1=$('h1',hero);if(!hero||!h1)return;
 const calm=()=>R.dataset.mo==='calm';
 /* aurora + mail-flow canvas */
@@ -1641,11 +1670,12 @@ const ctas=$('.ctas',hero);ctas.insertAdjacentHTML('afterend','<div class="od2" 
 const ST=[['2,481','unread'],['3','need you today'],['2h 10m','average reply time'],['0','sent without your yes']];let si=0;
 const roll=()=>{const[n,l]=ST[si%ST.length];si++;const el=$('#odn');el.innerHTML=[...n].map((c,i)=>/\d/.test(c)?`<span class="dg"><i style="--d:${Math.random()*9|0};--i:${i}">${[0,1,2,3,4,5,6,7,8,9].map(x=>`<s>${x}</s>`).join('')}</i></span>`:`<span class="ns">${c===' '?'&nbsp;':c}</span>`).join('');
 const cols=$$('.dg>i',el),dg=[...n].filter(c=>/\d/.test(c));if(RM()){cols.forEach((c,i)=>{c.style.transition='none';c.style.setProperty('--d',dg[i])})}else requestAnimationFrame(()=>requestAnimationFrame(()=>cols.forEach((c,i)=>c.style.setProperty('--d',dg[i]))));
-};
 scr($('#odl'),l,500);
+};
 roll();if(!RM())setInterval(()=>{if(!document.hidden)roll()},4200);
 /* scroll parallax */
 let tk=0;addEventListener('scroll',()=>{if(tk||scrollY>1200)return;tk=requestAnimationFrame(()=>{hero.style.setProperty('--sy',scrollY);tk=0})},{passive:true});
+})();
 </script>
 <script>
 (()=>{const hero=$('.hero'),hg=$('.hg',hero);if(!hero||!hg)return;

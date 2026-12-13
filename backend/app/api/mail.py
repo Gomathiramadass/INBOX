@@ -184,6 +184,7 @@ def reclassify(message_id: str):
         data.category,
         msg.from_email,
         msg.thread.subject if msg.thread else None,
+        predicted_lane=old_category,
     )
 
     # Update sender stats: reclassified
@@ -371,7 +372,9 @@ def create_label():
     if not msg:
         return _err("not_found", "Message not found.", 404)
 
-    # Update message category
+    # Update message category, but remember the model's original guess so
+    # accuracy can still be measured afterwards.
+    original_lane = msg.category
     msg.category = lane
     msg.source = source
     db.session.add(msg)
@@ -381,6 +384,7 @@ def create_label():
     record_triage_correction(
         user_id, message_id, lane, msg.from_email,
         msg.thread.subject if msg.thread else None,
+        predicted_lane=original_lane,
     )
     # Update sender stats (reclassified)
     from app.services.sender_stats import update_sender_stats
@@ -412,6 +416,7 @@ def list_labels():
                 "id": l.id,
                 "message_id": l.message_id,
                 "lane": l.lane,
+                "predicted_lane": l.predicted_lane,
                 "source": l.source,
                 "created_at": l.created_at.isoformat() if l.created_at else None,
             }
@@ -434,9 +439,14 @@ def get_train_message():
     )
     labeled_id_set = {row[0] for row in labeled_ids}
 
+    # Messages the user skipped in this training session stay hidden until reload.
+    skip_raw = request.args.get("skip", "") or ""
+    skip_ids = [part.strip() for part in skip_raw.split(",") if part.strip()][:200]
+    excluded = labeled_id_set | set(skip_ids)
+
     msg = (
         _user_query(user_id)
-        .filter(Message.id.notin_(labeled_id_set) if labeled_id_set else True)
+        .filter(Message.id.notin_(excluded) if excluded else True)
         .filter(Message.archived.is_(False))
         .order_by(Message.received_at.desc())
         .first()

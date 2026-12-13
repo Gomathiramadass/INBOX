@@ -15,6 +15,9 @@ class MessageResponse(BaseModel):
     snippet: str
     category: int
     confidence: float | None = None
+    source: str | None = None
+    reason: str | None = None
+    needs_review: bool = False
     received_at: datetime | None = None
     archived: bool
     snoozed_until: datetime | None = None

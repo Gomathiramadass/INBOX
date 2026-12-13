@@ -112,6 +112,11 @@ class Message(db.Model):
     source: Mapped[str | None] = mapped_column(String(10), nullable=True)  # "rule" | "ai"
     clean_body: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # ---------- accuracy signals (Prompt 5) ----------
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    lane_confidence_gap: Mapped[float | None] = mapped_column(nullable=True)
+    rules_disagree: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
     thread = relationship("Thread", back_populates="messages")
     user = relationship("User", back_populates="messages")
     drafts: Mapped[list["Draft"]] = relationship(back_populates="message", cascade="all, delete-orphan")
@@ -135,6 +140,7 @@ class Message(db.Model):
             "sender_type": self.sender_type,
             "reason": self.reason,
             "source": self.source,
+            "needs_review": self.needs_review,
             "summary": self.summary,
             "asks": self.asks,
             "deadline": self.deadline,

@@ -203,7 +203,10 @@ def get_accuracy():
     results = []
     for label, msg in labels:
         gold = label.lane
-        predicted = msg.category if msg.category is not None else 1
+        if label.predicted_lane is not None:
+            predicted = label.predicted_lane
+        else:
+            predicted = msg.category if msg.category is not None else 1
         conf = msg.confidence if msg.confidence is not None else 0.0
         needs_review = bool(msg.needs_review)
         results.append(
