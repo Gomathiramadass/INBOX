@@ -79,6 +79,25 @@ def test_every_data_a_action_has_a_handler(html: str) -> None:
     assert not missing, f"buttons with no click handler: {missing}"
 
 
+def test_settings_and_connect_renderers_use_exported_user_helper(html: str) -> None:
+    """Settings/onboarding renderers must use the exported auth helper."""
+    assert "window.currentUser().name" in html
+    # View renderers execute outside the auth IIFE. Bare currentUser() threw
+    # ReferenceError and made Settings (including Gmail Connect) unusable.
+    settings_start = html.index("V.settings=()=>{")
+    settings_end = html.index("// ── Train screen", settings_start)
+    settings_source = html[settings_start:settings_end]
+    assert "${currentUser().name}" not in settings_source
+    onboard_start = html.index("V.onboard=()=>")
+    onboard_end = html.index("V.onboardP=", onboard_start)
+    onboard_source = html[onboard_start:onboard_end]
+    assert "${currentUser().name}" not in onboard_source
+
+
+def test_frontend_api_uses_current_origin_by_default(html: str) -> None:
+    assert 'location.origin + "/api/v1"' in html
+
+
 def test_every_view_has_a_renderer(html: str) -> None:
     views = set(re.findall(r'data-v="([a-zA-Z0-9_-]+)"', html))
     views |= set(re.findall(r"\bgo\('([a-zA-Z0-9_-]+)'\)", html))
