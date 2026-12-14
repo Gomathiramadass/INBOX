@@ -25,6 +25,10 @@ GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me"
 MAX_BODY_CHARS = 60_000
 BODY_EXCERPT_CHARS = 2_000
 
+# account_id -> UTC time before which a rejected refresh token is not retried.
+# In-memory (single-process dev server), like the OAuth state map.
+_REFRESH_RETRY_AFTER: dict[str, datetime] = {}
+
 
 def send_gmail(app, account: Account, to: str, subject: str, body: str) -> bool:
     """Send one raw MIME message via the Gmail API.
@@ -57,12 +61,19 @@ def _auth_headers(access_token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {access_token}"}
 
 
-def _refresh_access_token(app, account: Account) -> str | None:
+def _refresh_access_token(app, account: Account, force: bool = False) -> str | None:
     """Refresh an expired access token.
 
-    Returns the new access token, or None when the refresh token is rejected
-    (in which case the account is marked ``needs_reconnect``).
+    A transient network/5xx failure must not disconnect the account: only a
+    real ``invalid_grant`` marks it ``needs_reconnect``. Reconnect attempts are
+    rate-limited per account so a revoked token does not hammer Google.
     """
+    now = datetime.now(timezone.utc)
+    if not force:
+        blocked_until = _REFRESH_RETRY_AFTER.get(account.id)
+        if blocked_until and blocked_until > now:
+            return None
+
     refresh = decrypt_token(account.refresh_token_enc)
     if not refresh:
         account.status = "needs_reconnect"
@@ -75,26 +86,55 @@ def _refresh_access_token(app, account: Account) -> str | None:
         )
         return None
 
-    from authlib.integrations.requests_client import OAuth2Session
-
-    session = OAuth2Session(
-        client_id=app.config.get("GOOGLE_CLIENT_ID", ""),
-        client_secret=app.config.get("GOOGLE_CLIENT_SECRET", ""),
-    )
     try:
-        token = session.fetch_token(
+        resp = requests.post(
             GOOGLE_TOKEN_URI,
-            grant_type="refresh_token",
-            refresh_token=refresh,
+            data={
+                "client_id": app.config.get("GOOGLE_CLIENT_ID", ""),
+                "client_secret": app.config.get("GOOGLE_CLIENT_SECRET", ""),
+                "refresh_token": refresh,
+                "grant_type": "refresh_token",
+            },
+            timeout=20,
         )
-    except Exception:  # invalid_grant / network / anything -> needs_reconnect
+    except requests.RequestException as exc:
+        # Google unreachable: keep the account connected and try next cycle.
+        log_action(
+            account.user_id,
+            "token_refresh_error",
+            f"account {account.id}: {type(exc).__name__}",
+        )
+        return None
+
+    token: dict = {}
+    if resp.status_code == 200:
+        try:
+            token = resp.json() or {}
+        except ValueError:
+            token = {}
+
+    if resp.status_code != 200 or not token.get("access_token"):
+        error = ""
+        try:
+            error = str((resp.json() or {}).get("error") or "")
+        except ValueError:
+            error = ""
+        transient = resp.status_code == 429 or resp.status_code >= 500 or not error
+        if transient:
+            log_action(
+                account.user_id,
+                "token_refresh_error",
+                f"account {account.id}: HTTP {resp.status_code}",
+            )
+            return None
         account.status = "needs_reconnect"
         db.session.add(account)
         db.session.commit()
+        _REFRESH_RETRY_AFTER[account.id] = now + timedelta(minutes=5)
         log_action(
             account.user_id,
             "token_expired",
-            f"account {account.id}: refresh rejected",
+            f"account {account.id}: refresh rejected ({error})",
         )
         return None
 
@@ -108,10 +148,12 @@ def _refresh_access_token(app, account: Account) -> str | None:
         else None
     )
     account.status = "connected"
+    _REFRESH_RETRY_AFTER.pop(account.id, None)
     db.session.add(account)
     db.session.commit()
     log_action(account.user_id, "token_refreshed", f"account {account.id}")
     return token["access_token"]
+
 
 
 def _as_utc(value: datetime | None) -> datetime | None:
@@ -123,17 +165,16 @@ def _as_utc(value: datetime | None) -> datetime | None:
 
 
 def _access_token(app, account: Account) -> str | None:
-    """Return a usable access token, refreshing if expired."""
-    token = decrypt_token(account.token_enc)
-    if not token:
-        account.status = "needs_reconnect"
-        db.session.add(account)
-        db.session.commit()
-        return None
+    """Return a usable access token, refreshing when needed.
 
+    A previously failed refresh does not permanently disable the account: as
+    long as a refresh token is stored, the next sync attempts to recover it.
+    """
+    token = decrypt_token(account.token_enc)
     expiry = _as_utc(account.token_expiry)
-    if expiry and expiry <= datetime.now(timezone.utc):
-        token = _refresh_access_token(app, account)
+    expired = bool(expiry and expiry <= datetime.now(timezone.utc))
+    if not token or expired or account.status == "needs_reconnect":
+        return _refresh_access_token(app, account)
     return token
 
 
@@ -224,13 +265,17 @@ def _parse_address(value: str) -> tuple[str, str]:
 
 def _sync_messages(app, account: Account, access_token: str, limit: int) -> list[dict]:
     """Fetch message metadata from Gmail and return raw message dicts."""
-    try:
-        resp = requests.get(
+
+    def _list(token: str):
+        return requests.get(
             f"{GMAIL_API}/messages",
-            headers=_auth_headers(access_token),
+            headers=_auth_headers(token),
             params={"maxResults": limit},
             timeout=20,
         )
+
+    try:
+        resp = _list(access_token)
     except requests.RequestException as exc:
         log_action(
             account.user_id,
@@ -240,15 +285,27 @@ def _sync_messages(app, account: Account, access_token: str, limit: int) -> list
         return []
 
     if resp.status_code == 401:
-        account.status = "needs_reconnect"
-        db.session.add(account)
-        db.session.commit()
-        log_action(
-            account.user_id,
-            "token_expired",
-            f"account {account.id}: access token rejected",
-        )
-        return []
+        # The access token was rejected even though we believed it was fresh.
+        # Refresh once and replay instead of disconnecting the account.
+        retry_token = _refresh_access_token(app, account, force=True)
+        if retry_token:
+            try:
+                resp = _list(retry_token)
+            except requests.RequestException:
+                return []
+        if resp.status_code == 401:
+            account.status = "needs_reconnect"
+            db.session.add(account)
+            db.session.commit()
+            _REFRESH_RETRY_AFTER.setdefault(
+                account.id, datetime.now(timezone.utc) + timedelta(minutes=5)
+            )
+            log_action(
+                account.user_id,
+                "token_expired",
+                f"account {account.id}: access token rejected",
+            )
+            return []
 
     if resp.status_code >= 400:
         log_action(
@@ -259,8 +316,21 @@ def _sync_messages(app, account: Account, access_token: str, limit: int) -> list
         return []
 
     ids = [m["id"] for m in resp.json().get("messages", [])]
+    if not ids:
+        return []
+
+    # Skip messages we already have: re-downloading 20 full bodies on every
+    # 30s sync made the job slow enough to overlap itself and stall the UI.
+    known = {
+        row[0]
+        for row in db.session.query(Message.provider_message_id)
+        .filter(Message.provider_message_id.in_(ids))
+        .all()
+    }
     messages: list[dict] = []
     for gmail_id in ids:
+        if gmail_id in known:
+            continue
         try:
             mr = requests.get(
                 f"{GMAIL_API}/messages/{gmail_id}",
@@ -525,7 +595,11 @@ def sync_account(app, user_id: str, account_id: str, limit: int | None = None) -
                 "synced": 0,
                 "account_id": account.id,
                 "status": account.status,
-                "error": "needs_reconnect",
+                "error": (
+                    "needs_reconnect"
+                    if account.status == "needs_reconnect"
+                    else "token_unavailable"
+                ),
             }
 
         messages = _sync_messages(app, account, access_token, limit)

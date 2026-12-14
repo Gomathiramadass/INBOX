@@ -1077,6 +1077,47 @@ function touch(host,done){if(RM()){done();return}const o=document.createElement(
 function demoSend(e){if(!e.d||e.d.st!=='ready'||e.d.stream)return;touch($('#gt'),()=>{e.d.st='sent';rdr();act('Sent reply to '+e.f.split(' ')[0]);scr($('#sv'),'3h 25m');toast(`Sent to ${e.f.split(' ')[0]}. Undo (8s)`,()=>{e.d.st='ready';rdr();toast('Send undone. Your draft is back.')})})}
 
 /* Sending is approval-gated; the countdown comes from the server's send_at. */
+/* Gmail sending needs the gmail.send permission. When it is missing, open
+   Google's consent screen and remember what the user was sending so the send
+   completes automatically after they return. */
+function gmailSendConsent(pending){
+  try{sessionStorage.setItem('ip_pending_send',JSON.stringify(Object.assign({ts:Date.now()},pending)))}catch(_){}
+  return api('/accounts/connect/google').then(d=>{
+    if(!d||!d.auth_url)throw new Error('Google did not return a consent link.');
+    location.href=d.auth_url;
+  }).catch(err=>{
+    try{sessionStorage.removeItem('ip_pending_send')}catch(_){}
+    toast(esc(err.message||'Could not open Google to allow sending.'));
+  });
+}
+async function resumePendingSend(){
+  let raw=null;
+  try{raw=sessionStorage.getItem('ip_pending_send')}catch(_){}
+  if(!raw)return false;
+  let p=null;
+  try{p=JSON.parse(raw)}catch(_){try{sessionStorage.removeItem('ip_pending_send')}catch(_){ }return false}
+  if(!p||!p.kind){try{sessionStorage.removeItem('ip_pending_send')}catch(_){}return false}
+  // An abandoned consent screen must never send a stale message later.
+  if(!p.ts||Date.now()-p.ts>15*60*1000){try{sessionStorage.removeItem('ip_pending_send')}catch(_){}return false}
+  try{
+    if(p.kind==='new'){
+      await api('/messages/send',{method:'POST',body:{to:p.to,subject:p.subject,body:p.body}});
+      toast(`Sent to ${esc(p.to)}.`);
+    }else if(p.kind==='draft'&&p.draftId){
+      await api('/drafts/'+p.draftId+'/send',{method:'POST'});
+      toast('Sending your reply in 8 seconds…',0,4000);
+      setTimeout(()=>refreshMail(true),9000);
+    }
+    try{sessionStorage.removeItem('ip_pending_send')}catch(_){}
+    return true;
+  }catch(err){
+    // A definite rejection (permission, validation) is final; a network blip
+    // keeps the message so the next reload can retry it.
+    if(err&&err.status>=400&&err.status<500){try{sessionStorage.removeItem('ip_pending_send')}catch(_){}}
+    toast(err&&err.message?err.message:'Could not complete the send.');
+    return false;
+  }
+}
 async function send(e){
   if(!e||!e.d||e.d.st!=='ready'||e.d.stream)return;
   if(DEMO||!e.draftId)return demoSend(e);
@@ -1094,6 +1135,7 @@ async function send(e){
     });
   }catch(err){
     if(btn)btn.disabled=false;
+    if(err.code==='send_scope_missing'){gmailSendConsent({kind:'draft',draftId:e.draftId});return}
     toast(err.message||'Could not send.');
   }
 }
@@ -1204,6 +1246,7 @@ V.settings=()=>{
       ? `<div style="margin-top:8px">
           ${syncing.state==="running" ? `<div class="mo" style="font-size:12.5px">Syncing ${syncing.percent}%</div>` : ''}
           <button class="${active?'b2':'b2'}" data-a="gsync" data-id="${a.id}" ${syncing.state==="running"?'disabled':''}>${syncing.state==="running"?'Syncing…':'Sync now'}</button>
+          ${reconnect?'<button class="b1" data-a="gconnect" style="margin-left:8px">Reconnect</button>':''}
         </div>`
           : '';
     return `<div class="acct" style="border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px">
@@ -1683,15 +1726,18 @@ async function mount() {
   await loadAccounts().catch(() => {});
   await bootData().catch(() => {});
 
-  // Real Gmail sync immediately after login/workspace mount. This makes mail
-  // sent from another account appear without waiting for a manual refresh or
-  // the 30-second scheduler fallback.
+  // Real Gmail sync shortly after login/workspace mount so mail sent from
+  // another account appears without a manual refresh. Do not block mounting:
+  // a slow first sync must never delay a send the user already approved.
   try {
     const acct = (S.accs || []).find(a => a.is_google && a.status === 'connected');
     if (acct) {
-      const sync = await api('/accounts/' + acct.id + '/sync', { method: 'POST', silent: true });
-      if (sync && sync.job_id) await pollJob(sync.job_id);
-      await loadMail();
+      api('/accounts/' + acct.id + '/sync', { method: 'POST', silent: true })
+        .then(async sync => {
+          if (sync && sync.job_id) await pollJob(sync.job_id);
+          await loadMail();
+        })
+        .catch(() => {});
     }
   } catch (_) {}
 
@@ -1732,6 +1778,7 @@ async function boot() {
   const gerr = params.get("google_error");
   if (gerr) {
     try { history.replaceState(null, "", location.pathname + location.hash); } catch (_) {}
+    try { sessionStorage.removeItem("ip_pending_send"); } catch (_) {}
     const msg = gerr === "access_denied"
       ? "Google sign-in was cancelled."
       : "Gmail connection expired or didn't finish. Click Connect Gmail to try again.";
@@ -1743,25 +1790,29 @@ async function boot() {
   // ip_session is set with the login/register response and cleared on logout.
   // It lets the frontend survive refresh while the HttpOnly JWT cookie validates
   // the session with /auth/me.
-  const hasSessionCookie = cookie("ip_session") === "1";
-  const ok = hasSessionCookie ? await whoami() : false;
+  // Probe even without the hint: the HttpOnly JWT cookie can outlive it (a
+  // browser restart or privacy cleanup drops session cookies), and whoami()
+  // is silent on 401, so a cold landing never shows a noisy modal.
+  const ok = await whoami();
   if (ok) {
     await mount();
     if (params.get("google_connected") === "1") {
       try { history.replaceState(null, "", location.pathname + location.hash); } catch (_) {}
-      toast("Gmail connected. Syncing your inbox…", 0, 3000);
-      loadAccounts().then(async () => {
-        const acct = (S.accs || []).find(a => a.is_google);
-        if (acct) {
-          try {
-            const d = await api("/accounts/" + acct.id + "/sync", { method: "POST" });
-            if (d && d.job_id) await pollJob(d.job_id);
-          } catch (_) {}
-        }
-        await loadAccounts();
-        await loadMail();
-        toast("Inbox ready.", 0, 2500);
-      });
+      // The callback already stored the new permission, so finish the send the
+      // user asked for before any optional sync work. A failed/overslow sync
+      // must never swallow the message they approved.
+      const resumed = await resumePendingSend();
+      if (!resumed) toast("Gmail connected. Syncing your inbox…", 0, 3000);
+      // The callback already queued a sync; just refresh the account list and
+      // mail. Keep this off the critical path so a slow sync cannot stall UI.
+      loadAccounts()
+        .then(() => loadMail())
+        .then(() => { if (!resumed) toast("Inbox ready.", 0, 2500); })
+        .catch(() => { if (!resumed) toast("Inbox ready.", 0, 2500); });
+    } else {
+      // A consent window can lose the auth cookie on the way back. Resume the
+      // stored send after the user signs in again, while it is still fresh.
+      await resumePendingSend();
     }
   } else {
     // ip_session may exist from the login response while a stale /auth/me
@@ -1850,7 +1901,7 @@ if(k==='snd'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)){er.textContent='Ente
 const keep=[to,$('#cs').value,b.value];
 if(DEMO){burst(...ctr(x));act('Sent new message to '+to);toast(`Sent to ${esc(to)}. Undo (8s)`,()=>{act('Undid send to '+to);nv2('compose');$('#ct').value=keep[0];$('#cs').value=keep[1];$('#cb').value=keep[2];wc()},8000);nv2('inbox');return}
 x.disabled=true;er.textContent='Sending…';
-api('/messages/send',{method:'POST',body:{to:to,subject:$('#cs').value.trim(),body:b.value}}).then(()=>{burst(...ctr(x));act('Sent new message to '+to);toast(`Sent to ${esc(to)}.`);nv2('inbox')}).catch(err=>{er.textContent=err.message||'Could not send the message.';x.disabled=false})}}
+api('/messages/send',{method:'POST',body:{to:to,subject:$('#cs').value.trim(),body:b.value}}).then(()=>{burst(...ctr(x));act('Sent new message to '+to);toast(`Sent to ${esc(to)}.`);nv2('inbox')}).catch(err=>{if(err.code==='send_scope_missing'){gmailSendConsent({kind:'new',to:to,subject:$('#cs').value.trim(),body:b.value});return}er.textContent=err.message||'Could not send the message.';x.disabled=false})}}
 },true);
 document.addEventListener('input',e=>{if(e.target.id==='cb')wc()});
 document.addEventListener('click',e=>{const k=e.target.closest?.('[data-tk]');if(k&&!TK[+k.dataset.tk].x)burst(...ctr(k))},true);

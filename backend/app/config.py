@@ -60,15 +60,20 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     JWT_TOKEN_LOCATION = ["cookies"]
-    # Long enough that the Google account chooser / consent screen cannot
-    # outlive the InboxPilot session mid-OAuth (the callback needs the cookie).
-    JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=12)
+    # This is a single-user local app. Keep the signed-in session for a month so
+    # a reload after lunch, a server restart or even a browser restart never
+    # bounces the user back to the login screen (the cookie max-age follows).
+    SESSION_LIFETIME_DAYS = int(_get("SESSION_LIFETIME_DAYS", "30") or 30)
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(days=SESSION_LIFETIME_DAYS)
     JWT_COOKIE_SECURE = False
     JWT_COOKIE_SAMESITE = "Lax"
     # JWT cookie must be available on root reload/navigation, not only under
     # /api/v1/. This prevents refresh from showing the login modal.
     JWT_ACCESS_COOKIE_PATH = "/"
     JWT_REFRESH_COOKIE_PATH = "/api/v1/"
+    # Persistent cookie (not a session cookie): closing and reopening the
+    # browser must keep the user signed in for the full lifetime.
+    JWT_SESSION_COOKIE = False
     JWT_COOKIE_CSRF_PROTECT = True
     JWT_CSRF_METHODS = ["POST", "PUT", "PATCH", "DELETE"]
 

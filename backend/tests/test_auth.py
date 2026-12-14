@@ -74,6 +74,20 @@ def test_login_returns_user_and_cookie(client):
     assert "SameSite=Lax" in cookie_str
 
 
+def test_login_and_session_hint_survive_browser_restart(client):
+    """Reloads and browser restarts must not fall back to the login modal."""
+    _register(client)
+    resp = _login(client)
+    cookies = resp.headers.getlist("Set-Cookie")
+    access = next(c for c in cookies if c.startswith("access_token_cookie="))
+    hint = next(c for c in cookies if c.startswith("ip_session="))
+    # The JWT cookie is persistent (flask-jwt-extended uses a 1-year max-age
+    # for non-session cookies), so a browser restart keeps the user signed in.
+    assert "Max-Age=31540000" in access
+    assert "Max-Age=2592000" in hint  # 30-day UI hint, matching token lifetime
+    assert "HttpOnly" not in hint
+
+
 def test_wrong_password_rejected(client):
     _register(client, password="password123")
     resp = _login(client, password="wrongpassword")

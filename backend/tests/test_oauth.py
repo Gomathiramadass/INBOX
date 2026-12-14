@@ -400,13 +400,14 @@ def test_expired_refresh_token_marks_needs_reconnect(app, client, monkeypatch):
         account.token_expiry = datetime.now(timezone.utc) - timedelta(hours=1)
         db.session.commit()
 
-    # Mock the token exchange used by sync's refresh to fail.
-    import app.services.oauth as oauth_mod
+    # Google rejects the refresh token: a real invalid_grant.
+    import app.services.sync as sync_mod
 
-    def boom(*args, **kwargs):
-        raise Exception("invalid_grant")
-
-    monkeypatch.setattr(oauth_mod.OAuth2Session, "fetch_token", boom)
+    monkeypatch.setattr(
+        sync_mod.requests,
+        "post",
+        lambda *args, **kwargs: _Resp(400, {"error": "invalid_grant"}),
+    )
 
     from app.services.sync import sync_account
 
@@ -419,6 +420,163 @@ def test_expired_refresh_token_marks_needs_reconnect(app, client, monkeypatch):
 
         account = db.session.get(Account, account_id)
         assert account.status == "needs_reconnect"
+
+
+def test_transient_refresh_failure_keeps_account_connected(app, client, monkeypatch):
+    """A network blip must not disconnect Gmail or stop live sync."""
+    user_id = _create_user(app, ALICE)
+    account_id = _google_account(app, user_id, ALICE_GMAIL)
+
+    with app.app_context():
+        from datetime import datetime, timedelta, timezone
+
+        from app.extensions import db
+        from app.models import Account
+
+        account = db.session.get(Account, account_id)
+        account.token_expiry = datetime.now(timezone.utc) - timedelta(hours=1)
+        db.session.commit()
+
+    import app.services.sync as sync_mod
+
+    def offline(*args, **kwargs):
+        raise requests.ConnectionError("network down")
+
+    monkeypatch.setattr(sync_mod.requests, "post", offline)
+
+    from app.services.sync import sync_account
+
+    result = sync_account(app, user_id, account_id)
+    assert result["error"] == "token_unavailable"
+
+    with app.app_context():
+        from app.extensions import db
+        from app.models import Account
+
+        account = db.session.get(Account, account_id)
+        assert account.status == "connected"
+
+
+def _fresh_message_payload(gmail_id="g-new"):
+    return {
+        "id": gmail_id,
+        "snippet": "Fresh mail just arrived",
+        "internalDate": "1765000000000",
+        "payload": {
+            "headers": [
+                {"name": "From", "value": "New Sender <new@example.com>"},
+                {"name": "Subject", "value": "Fresh mail"},
+            ],
+            "body": {},
+        },
+    }
+
+
+def test_rejected_access_token_refreshes_and_retries(app, client, monkeypatch):
+    """A 401 from Gmail list must refresh and replay, not stop syncing."""
+    user_id = _create_user(app, ALICE)
+    account_id = _google_account(app, user_id, ALICE_GMAIL)
+
+    import app.services.sync as sync_mod
+
+    state = {"list_calls": 0}
+
+    def fake_get(url, *args, **kwargs):
+        if url.endswith("/messages"):
+            state["list_calls"] += 1
+            if state["list_calls"] == 1:
+                return _Resp(401, {"error": "unauthorized"})
+            return _Resp(200, {"messages": [{"id": "g-new"}]})
+        return _Resp(200, _fresh_message_payload())
+
+    monkeypatch.setattr(sync_mod.requests, "get", fake_get)
+    monkeypatch.setattr(
+        sync_mod.requests,
+        "post",
+        lambda *args, **kwargs: _Resp(
+            200, {"access_token": "fresh-access", "expires_in": 3600}
+        ),
+    )
+
+    from app.services.sync import sync_account
+
+    result = sync_account(app, user_id, account_id)
+    assert result.get("error") is None, result
+    assert result["synced"] == 1
+    assert state["list_calls"] == 2
+    assert _message_count(app, account_id) == 1
+
+    with app.app_context():
+        from app.extensions import db
+        from app.models import Account
+
+        assert db.session.get(Account, account_id).status == "connected"
+
+
+def test_second_sync_does_not_refetch_known_messages(app, client, monkeypatch):
+    """A 30s sync must not re-download bodies of mail already in the DB."""
+    user_id = _create_user(app, ALICE)
+    account_id = _google_account(app, user_id, ALICE_GMAIL)
+
+    import app.services.sync as sync_mod
+
+    calls = {"detail": 0}
+
+    def fake_get(url, *args, **kwargs):
+        if url.endswith("/messages"):
+            return _Resp(200, {"messages": [{"id": "g-1"}]})
+        if url.endswith("/messages/g-1"):
+            calls["detail"] += 1
+            return _Resp(200, _fresh_message_payload("g-1"))
+        return _Resp(404, {"error": "not found"})
+
+    monkeypatch.setattr(sync_mod.requests, "get", fake_get)
+
+    from app.services.sync import sync_account
+
+    first = sync_account(app, user_id, account_id)
+    second = sync_account(app, user_id, account_id)
+
+    assert first["synced"] == 1
+    assert second["synced"] == 0
+    assert calls["detail"] == 1
+    assert _message_count(app, account_id) == 1
+
+
+def test_scheduled_sync_recovers_needs_reconnect_account(app, client, monkeypatch):
+    """Accounts stuck on needs_reconnect must heal on the next auto-sync."""
+    user_id = _create_user(app, ALICE)
+    account_id = _google_account(
+        app, user_id, ALICE_GMAIL, status="needs_reconnect"
+    )
+
+    import app.services.sync as sync_mod
+
+    def fake_get(url, *args, **kwargs):
+        if url.endswith("/messages"):
+            return _Resp(200, {"messages": [{"id": "g-new"}]})
+        return _Resp(200, _fresh_message_payload())
+
+    monkeypatch.setattr(sync_mod.requests, "get", fake_get)
+    monkeypatch.setattr(
+        sync_mod.requests,
+        "post",
+        lambda *args, **kwargs: _Resp(
+            200, {"access_token": "fresh-access", "expires_in": 3600}
+        ),
+    )
+
+    from app.jobs.sync import auto_sync_all
+
+    auto_sync_all(app)
+
+    with app.app_context():
+        from app.extensions import db
+        from app.models import Account
+
+        assert db.session.get(Account, account_id).status == "connected"
+    assert _message_count(app, account_id) == 1
+
 
 
 # ── real send gating ────────────────────────────────────────────────

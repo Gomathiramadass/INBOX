@@ -110,6 +110,16 @@ def test_compose_send_calls_the_backend(html: str) -> None:
     assert "if(DEMO){" in html
 
 
+def test_send_reconnects_google_and_resumes(html: str) -> None:
+    """A send without gmail.send must reopen consent, then finish the send."""
+    assert "function gmailSendConsent(" in html
+    assert "async function resumePendingSend()" in html
+    assert "err.code==='send_scope_missing'" in html
+    assert "ip_pending_send" in html
+    # An abandoned consent screen must never send an old message later.
+    assert "15*60*1000" in html
+
+
 def test_every_view_has_a_renderer(html: str) -> None:
     views = set(re.findall(r'data-v="([a-zA-Z0-9_-]+)"', html))
     views |= set(re.findall(r"\bgo\('([a-zA-Z0-9_-]+)'\)", html))

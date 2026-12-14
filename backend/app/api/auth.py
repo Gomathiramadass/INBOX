@@ -28,6 +28,17 @@ def _err(code: str, message: str, status: int = 400):
     return jsonify({"error": {"code": code, "message": message}}), status
 
 
+def session_hint_max_age() -> int:
+    """Max-Age for the non-HttpOnly `ip_session` hint cookie.
+
+    It must live as long as the JWT access cookie; otherwise a browser restart
+    (which drops session cookies) makes the UI show the login modal even
+    though the JWT cookie is still valid.
+    """
+    days = int(current_app.config.get("SESSION_LIFETIME_DAYS", 30) or 30)
+    return days * 24 * 60 * 60
+
+
 @bp.get("/config")
 def config():
     """Public client hints. No secrets are returned.
@@ -86,7 +97,10 @@ def register():
         )
     )
     set_access_cookies(resp, access_token)
-    resp.set_cookie("ip_session", "1", httponly=False, samesite="Lax", path="/")
+    resp.set_cookie(
+        "ip_session", "1", httponly=False, samesite="Lax", path="/",
+        max_age=session_hint_max_age(),
+    )
     return resp, 201
 
 
@@ -121,7 +135,10 @@ def login():
         )
     )
     set_access_cookies(resp, access_token)
-    resp.set_cookie("ip_session", "1", httponly=False, samesite="Lax", path="/")
+    resp.set_cookie(
+        "ip_session", "1", httponly=False, samesite="Lax", path="/",
+        max_age=session_hint_max_age(),
+    )
     return resp, 200
 
 

@@ -44,6 +44,7 @@ from ..services.audit import log_action
 from app.services.encryption import decrypt_token, encrypt_token
 from app.services.oauth import authorization_url, exchange_code, gmail_profile, revoke
 from app.jobs.sync import SYNC_JOBS, schedule_sync
+from .auth import session_hint_max_age
 
 bp = Blueprint("accounts", __name__)
 
@@ -172,7 +173,7 @@ def callback_google():
     access_token = create_access_token(identity=str(user_id))
     resp = make_response(redirect(f"{frontend}?google_connected=1"))
     set_access_cookies(resp, access_token)
-    resp.set_cookie("ip_session", "1", httponly=False, samesite="Lax", path="/")
+    resp.set_cookie("ip_session", "1", httponly=False, samesite="Lax", path="/", max_age=session_hint_max_age())
     return resp
 
 

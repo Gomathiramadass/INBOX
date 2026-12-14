@@ -59,10 +59,12 @@ def schedule_sync(app, user_id: str, account_id: str) -> str:
 
 
 def auto_sync_all(app) -> None:
-    """Scheduled: sync every connected Google account with auto_sync on.
+    """Scheduled: sync every Google account with auto_sync on.
 
     Accounts are synced even when they are not the active one, so switching
-    account never shows stale mail.
+    account never shows stale mail. ``needs_reconnect`` accounts are retried
+    too: a transient token failure must heal itself instead of stopping live
+    mail forever.
     """
     with app.app_context():
         accounts = (
@@ -70,7 +72,7 @@ def auto_sync_all(app) -> None:
             .filter(
                 Account.provider == "google",
                 Account.auto_sync.is_(True),
-                Account.status == "connected",
+                Account.status.in_(("connected", "needs_reconnect")),
             )
             .all()
         )
