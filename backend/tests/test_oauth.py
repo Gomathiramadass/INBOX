@@ -543,6 +543,32 @@ def test_second_sync_does_not_refetch_known_messages(app, client, monkeypatch):
     assert _message_count(app, account_id) == 1
 
 
+def test_same_mailbox_on_two_logins_each_gets_its_mail(app, client, monkeypatch):
+    """Dedupe is per mailbox: two logins may connect the same Gmail address."""
+    alice_id = _create_user(app, ALICE)
+    bob_id = _create_user(app, BOB)
+    alice_acct = _google_account(app, alice_id, ALICE_GMAIL)
+    bob_acct = _google_account(app, bob_id, BOB_GMAIL)
+
+    import app.services.sync as sync_mod
+
+    def fake_get(url, *args, **kwargs):
+        if url.endswith("/messages"):
+            return _Resp(200, {"messages": [{"id": "shared-1"}]})
+        if url.endswith("/messages/shared-1"):
+            return _Resp(200, _fresh_message_payload("shared-1"))
+        return _Resp(404, {})
+
+    monkeypatch.setattr(sync_mod.requests, "get", fake_get)
+
+    from app.services.sync import sync_account
+
+    assert sync_account(app, alice_id, alice_acct)["synced"] == 1
+    assert sync_account(app, bob_id, bob_acct)["synced"] == 1
+    assert _message_count(app, alice_acct) == 1
+    assert _message_count(app, bob_acct) == 1
+
+
 def test_scheduled_sync_recovers_needs_reconnect_account(app, client, monkeypatch):
     """Accounts stuck on needs_reconnect must heal on the next auto-sync."""
     user_id = _create_user(app, ALICE)

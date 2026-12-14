@@ -115,9 +115,17 @@ def test_send_reconnects_google_and_resumes(html: str) -> None:
     assert "function gmailSendConsent(" in html
     assert "async function resumePendingSend()" in html
     assert "err.code==='send_scope_missing'" in html
+    assert "err.code==='no_account'" in html
     assert "ip_pending_send" in html
     # An abandoned consent screen must never send an old message later.
     assert "15*60*1000" in html
+
+
+def test_empty_inbox_guides_missing_gmail_connection(html: str) -> None:
+    """A login with no Gmail must say so instead of looking like zero mail."""
+    assert "const noGmail=()=>" in html
+    assert "Connect Gmail to load your real inbox." in html
+    assert "!hasLiveGoogle()?noGmail()" in html
 
 
 def test_every_view_has_a_renderer(html: str) -> None:

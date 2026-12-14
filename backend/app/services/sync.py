@@ -324,7 +324,10 @@ def _sync_messages(app, account: Account, access_token: str, limit: int) -> list
     known = {
         row[0]
         for row in db.session.query(Message.provider_message_id)
-        .filter(Message.provider_message_id.in_(ids))
+        .filter(
+            Message.account_id == account.id,
+            Message.provider_message_id.in_(ids),
+        )
         .all()
     }
     messages: list[dict] = []
@@ -352,8 +355,11 @@ def _store_message(app, account: Account, raw: dict, user_id: str) -> Message | 
     if not gmail_id:
         return None
 
+    # Deduplicate per mailbox. Two logins may legitimately connect the same
+    # Gmail address; each must see its own copy of the mail.
     already = db.session.query(Message.id).filter_by(
-        provider_message_id=gmail_id
+        provider_message_id=gmail_id,
+        account_id=account.id,
     ).first()
     if already:
         return None
