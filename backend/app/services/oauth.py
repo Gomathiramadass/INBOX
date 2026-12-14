@@ -1,7 +1,7 @@
 """Google OAuth 2.0 code flow (authlib).
 
-Only ``gmail.readonly`` is requested up front. The ``gmail.send`` scope is added
-later, only when the user turns on sending for a Google account.
+``gmail.readonly`` is required to read mail. ``gmail.send`` is requested in the
+same consent so approved replies and new messages can leave through Gmail.
 """
 from __future__ import annotations
 
@@ -15,6 +15,12 @@ GMAIL_PROFILE_URI = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
 
 READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
+
+
+def _requested_scope() -> str:
+    """Scopes requested at connect time: read the inbox and send replies."""
+    return f"{READONLY_SCOPE} {SEND_SCOPE}"
+
 
 
 def _client_config() -> tuple[str, str, str]:
@@ -47,7 +53,7 @@ def authorization_url(state: str) -> str:
     otherwise Authlib generates its own random state, and the value stored in
     CONNECT_STATES would never match the one Google sends back.
     """
-    session = _flow(scope=READONLY_SCOPE)
+    session = _flow(scope=_requested_scope())
     uri, _ = session.create_authorization_url(
         GOOGLE_AUTH_URI,
         state=state,
@@ -60,7 +66,7 @@ def authorization_url(state: str) -> str:
 
 def exchange_code(code: str, state: str | None = None) -> dict:
     """Exchange an authorization code for tokens. Returns the token dict."""
-    session = _flow(scope=READONLY_SCOPE, state=state)
+    session = _flow(scope=_requested_scope(), state=state)
     token = session.fetch_token(
         GOOGLE_TOKEN_URI,
         code=code,

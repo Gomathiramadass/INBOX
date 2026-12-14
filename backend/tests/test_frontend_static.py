@@ -37,6 +37,12 @@ def test_frontend_exists_and_has_app_script(html: str) -> None:
     assert any("document.addEventListener('click'" in b for b in blocks)
 
 
+def test_frontend_route_disables_stale_cache() -> None:
+    app_init = HTML_PATH.parent / "backend" / "app" / "__init__.py"
+    source = app_init.read_text(encoding="utf-8")
+    assert 'response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"' in source
+
+
 def test_every_inline_script_parses(tmp_path: Path, html: str) -> None:
     """Compile each inline block as a classic script, like a browser does.
 
@@ -96,6 +102,12 @@ def test_settings_and_connect_renderers_use_exported_user_helper(html: str) -> N
 
 def test_frontend_api_uses_current_origin_by_default(html: str) -> None:
     assert 'location.origin + "/api/v1"' in html
+
+
+def test_compose_send_calls_the_backend(html: str) -> None:
+    # The composer used to show "Sent" without sending anything.
+    assert "api('/messages/send'" in html
+    assert "if(DEMO){" in html
 
 
 def test_every_view_has_a_renderer(html: str) -> None:

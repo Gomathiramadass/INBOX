@@ -145,8 +145,9 @@ class MockProvider(AIProvider):
             body_summary = " ".join(useful[:3])
             if len(body_summary) > 600:
                 body_summary = body_summary[:597].rstrip() + "..."
-            main = f"I've reviewed your message{(' regarding ' + '“' + subject + '”') if subject else ''}.\n\n"
-            main += "Content received: " + body_summary
+            about = f"{(' about ' + '“' + subject + '”') if subject else ''}"
+            main = f"Thanks for your message{about}. I've read through the full details you shared.\n\n"
+            main += "You mentioned: " + body_summary
         else:
             main = f"Thanks for your email{(' regarding ' + '“' + subject + '”') if subject else ''}."
 

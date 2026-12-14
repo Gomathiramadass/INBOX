@@ -9,7 +9,7 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from ..extensions import db, scheduler
 from ..jobs import generate_draft, send_pending
-from ..models import Draft, Message, PendingSend, Settings
+from ..models import Account, Draft, Message, PendingSend, Settings
 from ..schemas.drafts import (
     DraftCreateRequest,
     DraftPatchRequest,
@@ -18,17 +18,45 @@ from ..schemas.drafts import (
 )
 from ..services.audit import log_action
 from ..services.draft_guard import placeholders_remaining
+from ..services.sync import send_gmail
 from ._scope import active_account_criterion
 
 bp = Blueprint("drafts", __name__)
 
 UNDO_SECONDS = 8
 
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
+
 _LEVELS = {"read_only": 0, "read_draft": 1, "read_draft_send": 2}
 
 
 def _err(code: str, message: str, status: int = 400):
     return jsonify({"error": {"code": code, "message": message}}), status
+
+
+def _real_send_enabled() -> bool:
+    value = str(current_app.config.get("REAL_SEND_ENABLED", "false")).strip().lower()
+    return value in ("1", "true", "yes", "on")
+
+
+def _send_account(user_id: str) -> Account | None:
+    """The Gmail account a new message should be sent from."""
+    settings = db.session.get(Settings, user_id)
+    if settings and settings.active_account_id:
+        account = db.session.get(Account, settings.active_account_id)
+        if account and account.user_id == user_id and account.provider == "google":
+            return account
+    return (
+        db.session.query(Account)
+        .filter(
+            Account.user_id == user_id,
+            Account.provider == "google",
+            Account.status == "connected",
+        )
+        .order_by(Account.created_at.desc())
+        .first()
+    )
+
 
 
 def _access_level(user_id: str) -> str:
@@ -254,6 +282,19 @@ def send_draft(draft_id: str):
             403,
         )
 
+    sender = db.session.get(Account, draft.account_id) if draft.account_id else None
+    if (
+        _real_send_enabled()
+        and sender is not None
+        and sender.provider == "google"
+        and "gmail.send" not in (sender.scopes or "")
+    ):
+        return _err(
+            "send_scope_missing",
+            "Reconnect Gmail and allow sending to send this reply.",
+            403,
+        )
+
     if draft.status not in ("proposed", "edited"):
         return _err("invalid_state", "This draft is not ready to send.", 409)
 
@@ -338,3 +379,64 @@ def undo_send(draft_id: str):
     )
 
     return jsonify({"message": "Send undone."}), 200
+
+
+@bp.post("/messages/send")
+@jwt_required()
+def send_new_message():
+    """Send a brand-new message through the connected Gmail account.
+
+    The composer used to only simulate a send. A new message has no draft row,
+    so it is sent immediately and recorded in the audit log; there is no undo
+    window for a real delivery.
+    """
+    user_id = get_jwt_identity()
+
+    if _rank(_access_level(user_id)) < _rank("read_draft_send"):
+        return _err(
+            "access_denied",
+            "Sending needs the read, draft and send access level.",
+            403,
+        )
+
+    data = request.get_json(silent=True) or {}
+    to = str(data.get("to") or "").strip()
+    subject = str(data.get("subject") or "").strip() or "(no subject)"
+    body = str(data.get("body") or "").strip()
+
+    if not _EMAIL_RE.match(to):
+        return _err("invalid_recipient", "Enter a valid recipient email address.", 400)
+    if not body:
+        return _err("empty_message", "The message is empty.", 400)
+    if len(subject) > 500 or len(body) > 200_000:
+        return _err("invalid_request", "That message is too long to send.", 400)
+
+    if not _real_send_enabled():
+        return _err(
+            "send_disabled",
+            "Sending is turned off on this server. Enable REAL_SEND_ENABLED first.",
+            403,
+        )
+
+    account = _send_account(user_id)
+    if account is None:
+        return _err("no_account", "Connect a Gmail account before sending.", 409)
+    if "gmail.send" not in (account.scopes or ""):
+        return _err(
+            "send_scope_missing",
+            "Reconnect Gmail and allow sending to use Send.",
+            403,
+        )
+
+    sent = send_gmail(current_app._get_current_object(), account, to, subject, body)
+    if not sent:
+        return _err("send_failed", "Gmail did not accept the message. Try again.", 502)
+
+    log_action(
+        user_id,
+        "send",
+        f"Sent new message to {to}",
+        approved_by_user=True,
+    )
+
+    return jsonify({"sent": True, "to": to, "subject": subject}), 200

@@ -67,6 +67,9 @@ def app():
             "SQLALCHEMY_DATABASE_URI": uri,
             "RATELIMIT_ENABLED": False,
             "AI_PROVIDER": "mock",
+            # Tests are network-free: real Gmail send is off unless a test
+            # explicitly turns it on and mocks the HTTP call.
+            "REAL_SEND_ENABLED": "false",
         }
     )
 

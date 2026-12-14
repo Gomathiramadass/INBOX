@@ -169,7 +169,13 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.get("/")
     def serve_frontend():
-        return send_from_directory(_frontend_dir, "InboxPilot.html")
+        response = send_from_directory(_frontend_dir, "InboxPilot.html")
+        # Single-file frontend is updated in place during local development;
+        # never let the browser keep an older login/settings/connect bundle.
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        return response
 
     @app.teardown_appcontext
     def shutdown_session(exception=None):

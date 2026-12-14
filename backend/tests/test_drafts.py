@@ -263,6 +263,159 @@ def test_fallback_body_signs_with_user_name():
     assert "Sam" not in body
 
 
+# ── compose send + real-send scope gating ───────────────────────────
+
+def _google_account_for(app, level="read_draft_send", scopes="https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send"):
+    """Attach an active Google account to the seeded Alice user. Returns its id."""
+    from app.extensions import db
+    from app.models import Account, Settings, User
+
+    with app.app_context():
+        user = db.session.execute(select(User).filter_by(email=ALICE)).scalar_one()
+        account = Account(
+            user_id=user.id,
+            provider="google",
+            email="alice.drafts@gmail.com",
+            status="connected",
+            scopes=scopes,
+        )
+        db.session.add(account)
+        db.session.flush()
+        settings = db.session.get(Settings, user.id)
+        settings.access_level = level
+        settings.active_account_id = account.id
+        db.session.commit()
+        return account.id
+
+
+def test_compose_send_rejects_invalid_recipient(app, client):
+    _seed_demo(app, ALICE)
+    _set_level(app, ALICE, "read_draft_send")
+    headers = _login(client, ALICE)
+    resp = client.post(
+        "/api/v1/messages/send",
+        json={"to": "not-an-email", "body": "Hello"},
+        headers=headers,
+    )
+    assert resp.status_code == 400, resp.get_json()
+    assert resp.get_json()["error"]["code"] == "invalid_recipient"
+
+
+def test_compose_send_requires_access_level(app, client):
+    _seed_demo(app, ALICE)
+    _set_level(app, ALICE, "read_draft")
+    headers = _login(client, ALICE)
+    resp = client.post(
+        "/api/v1/messages/send",
+        json={"to": "maya@client.com", "body": "Hello"},
+        headers=headers,
+    )
+    assert resp.status_code == 403, resp.get_json()
+    assert resp.get_json()["error"]["code"] == "access_denied"
+
+
+def test_compose_send_is_refused_when_real_send_is_off(app, client):
+    _seed_demo(app, ALICE)
+    _set_level(app, ALICE, "read_draft_send")
+    headers = _login(client, ALICE)
+    app.config["REAL_SEND_ENABLED"] = "false"
+    resp = client.post(
+        "/api/v1/messages/send",
+        json={"to": "maya@client.com", "body": "Hello"},
+        headers=headers,
+    )
+    assert resp.status_code == 403, resp.get_json()
+    assert resp.get_json()["error"]["code"] == "send_disabled"
+
+
+def test_compose_send_delivers_through_gmail(app, client, monkeypatch):
+    _seed_demo(app, ALICE)
+    _google_account_for(app)
+    headers = _login(client, ALICE)
+    app.config["REAL_SEND_ENABLED"] = "true"
+
+    calls = []
+
+    def fake_send(app_, account, to, subject, body):
+        calls.append((account.email, to, subject, body))
+        return True
+
+    monkeypatch.setattr("app.api.drafts.send_gmail", fake_send)
+
+    resp = client.post(
+        "/api/v1/messages/send",
+        json={"to": "maya@client.com", "subject": "Hello", "body": "Short note."},
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.get_json()
+    assert resp.get_json()["sent"] is True
+    assert calls == [("alice.drafts@gmail.com", "maya@client.com", "Hello", "Short note.")]
+
+
+def test_compose_send_reports_missing_send_scope(app, client):
+    _seed_demo(app, ALICE)
+    _google_account_for(app, scopes="https://www.googleapis.com/auth/gmail.readonly")
+    headers = _login(client, ALICE)
+    app.config["REAL_SEND_ENABLED"] = "true"
+    resp = client.post(
+        "/api/v1/messages/send",
+        json={"to": "maya@client.com", "body": "Hello"},
+        headers=headers,
+    )
+    assert resp.status_code == 403, resp.get_json()
+    assert resp.get_json()["error"]["code"] == "send_scope_missing"
+
+
+def test_reply_send_requires_send_scope_when_real_send_is_on(app, client):
+    from app.extensions import db
+    from app.models import Draft, Message, Thread, User
+
+    _seed_demo(app, ALICE)
+    _set_level(app, ALICE, "read_draft_send")
+    account_id = _google_account_for(app, scopes="https://www.googleapis.com/auth/gmail.readonly")
+    headers = _login(client, ALICE)
+    app.config["REAL_SEND_ENABLED"] = "true"
+
+    with app.app_context():
+        user = db.session.execute(select(User).filter_by(email=ALICE)).scalar_one()
+        thread = Thread(
+            account_id=account_id,
+            subject="Question",
+            last_message_at=datetime.now(timezone.utc),
+        )
+        db.session.add(thread)
+        db.session.flush()
+        message = Message(
+            thread_id=thread.id,
+            user_id=user.id,
+            account_id=account_id,
+            from_name="Maya",
+            from_email="maya@client.com",
+            snippet="Can you confirm?",
+            category=1,
+            confidence=0.9,
+            received_at=datetime.now(timezone.utc),
+        )
+        db.session.add(message)
+        db.session.flush()
+        draft = Draft(
+            message_id=message.id,
+            user_id=user.id,
+            account_id=account_id,
+            body="Yes, confirmed.",
+            status="proposed",
+            version=1,
+        )
+        db.session.add(draft)
+        db.session.commit()
+        draft_id = draft.id
+
+    resp = client.post(f"/api/v1/drafts/{draft_id}/send", headers=headers)
+    assert resp.status_code == 403, resp.get_json()
+    assert resp.get_json()["error"]["code"] == "send_scope_missing"
+
+
+
 def test_undo_after_deadline_fails_then_job_sends(app, client):
     from app.extensions import db
     from app.jobs import send_pending

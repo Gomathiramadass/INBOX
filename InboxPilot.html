@@ -1193,7 +1193,13 @@ V.settings=()=>{
     const syncing = S.syncing[a.id] || {};
     const reconnect = a.status === "needs_reconnect";
     const lastSync = a.last_sync ? " · Last sync "+new Date(a.last_sync).toLocaleString([],{hour:"2-digit",minute:"2-digit"}) : "";
-    const scopeNotice = a.provider==="google" ? '<div class="mo" style="font-size:12.5px;margin-top:4px">Your mail text is sent to the AI provider for sorting and drafting.</div>' : "";
+    const canSend = a.provider==="google" && (a.scopes||"").includes("gmail.send");
+    const scopeLabel = a.provider==="google" ? (canSend ? "Read + send" : "Read only") : "Demo";
+    const scopeNotice = a.provider==="google"
+      ? (canSend
+          ? '<div class="mo" style="font-size:12.5px;margin-top:4px">Your mail text is sent to the AI provider for sorting and drafting.</div>'
+          : '<div class="mo" style="font-size:12.5px;margin-top:4px;color:var(--cor)">⚠ Reconnect Gmail to allow sending replies.</div>')
+      : "";
     const syncUi = a.provider==="google"
       ? `<div style="margin-top:8px">
           ${syncing.state==="running" ? `<div class="mo" style="font-size:12.5px">Syncing ${syncing.percent}%</div>` : ''}
@@ -1204,7 +1210,7 @@ V.settings=()=>{
       <div style="flex:1">
         <div style="display:flex;align-items:center;gap:8px"><span class="acct-badge">${a.is_google?'GMAIL':'DEMO'}</span><b>${escp(a.email)}</b></div>
         <div class="mo" style="font-size:12.5px">${reconnect?'⚠ Reconnect this account':(a.status==='connected'?'Connected':'Disconnected')}${lastSync}</div>
-        <div class="mo" style="font-size:12.5px">${a.message_count} messages · ${a.scopes||'—'}</div>
+        <div class="mo" style="font-size:12.5px">${a.message_count} messages · ${scopeLabel}</div>
         ${scopeNotice}
       </div>
       <div style="display:flex;gap:8px;align-items:center">
@@ -1217,7 +1223,7 @@ V.settings=()=>{
   return `<h2 class="vt">Privacy and control</h2><div class="sr"><span>Your name (used in drafts)</span><span style="display:flex;gap:8px;align-items:center"><input id="uname" value="${escp(window.currentUser().name)}" maxlength="80" aria-label="Your name" style="width:auto;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"><button class="b2" data-a="savename">Save</button></span></div><div class="sr"><span>Voice profile (knowledge)</span><button class="b2" data-a="edprof">Edit profile</button></div><div id="prof" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--hangar)"><div class="sr"><span>Role</span><input id="pf_role" maxlength="100" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"></div><div class="sr"><span>Signature</span><input id="pf_sig" maxlength="200" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"></div><div class="sr"><span>Tone</span><select id="pf_tone" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px">${["friendly","neutral","formal"].map(t=>`<option value="${t}">${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></div><div class="sr"><span>VIP senders (comma-separated)</span><input id="pf_vip" maxlength="200" placeholder="client@acme.com, @university.edu" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"></div><div class="sr"><span>Never urgent (comma-separated)</span><input id="pf_nu" maxlength="200" placeholder="@promo-brand.com" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"></div><div class="dbt" style="margin-top:10px"><button class="b2" data-a="saveprof">Save profile</button><button class="b2" data-a="cancelprof">Cancel</button></div></div><div class="sr"><span>Access level</span><button class="b2" data-v="onboard">Change · ${['Read only','Read and draft','Read, draft, send'][S.acc]}</button></div><div class="sr"><span>Retention</span><select id="ret" aria-label="Retention" style="width:auto;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px">${[['24h','Delete bodies after 24h'],['7d','Delete bodies after 7 days'],['sum','Keep summaries only']].map(o=>`<option value="${o[0]}" ${S.ret===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></div>${sw('lrn','Learn from my sent mail')}${sw('trn','Use my data to train models (always off by default)')}${sw('off','Reduce motion')}<div class="sr"><span>Appearance</span><span style="display:flex;gap:6px">${['dark','light'].map(t=>`<button class="chip2" data-th="${t}" aria-pressed="${(R.dataset.theme||'dark')===t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</span></div>
   <h4 class="ttl" style="margin-top:26px">Connected accounts</h4>
   <div style="margin:12px 0">${S.accs.map(acctCard).join('')||'<p class="mo">No accounts connected.</p>'}</div>
-  <div class="sr" style="margin-top:8px"><button class="b1" data-a="gconnect">Connect Gmail</button><span class="mo" style="font-size:12.5px;margin-left:10px">Adds a Google account (read-only at first; sending is opt-in later).</span></div>
+  <div class="sr" style="margin-top:8px"><button class="b1" data-a="gconnect">Connect Gmail</button><span class="mo" style="font-size:12.5px;margin-left:10px">Adds a Google account with read and send permission. InboxPilot still asks before every send.</span></div>
   <h4 class="ttl" style="margin-top:22px">Activity log</h4><div class="lg">${LOG.map(l=>`${l.t}  ${l.a}  <span style="color:var(--faint)">${l.n}</span>`).join('<br>')}</div><div class="sr" style="border:0;margin-top:14px"><button class="b2" data-a="exp">Export my data</button><button class="b3" data-a="del">Disconnect and delete all</button></div>`;
 };
 
@@ -1841,7 +1847,10 @@ if(x=q('[data-ws2]')){const n=HOLD.size;HOLD.clear();act('Offered '+n+' times to
 if(x=q('[data-cx]')){const k=x.dataset.cx,to=$('#ct').value.trim(),b=$('#cb'),er=$('#ce');er.textContent='';
 if(k==='ai'){if(!b.value.trim()){er.textContent='Write a few notes first, then polish them.';b.focus();return}const out=pol(b.value,CT2,to);b.classList.add('ty');if(rm()){b.value=out;b.classList.remove('ty');wc();return}const t0=performance.now();b.readOnly=true;(function k(n){const p=Math.min(1,(n-t0)/900);b.value=out.slice(0,Math.ceil(out.length*p));wc();if(p<1)requestAnimationFrame(k);else{b.classList.remove('ty');b.readOnly=false}})(t0)}
 if(k==='snd'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)){er.textContent='Enter a valid recipient, like maya@client.com.';$('#ct').focus();return}if(!b.value.trim()){er.textContent='The message is empty.';b.focus();return}
-const keep=[to,$('#cs').value,b.value];burst(...ctr(x));act('Sent new message to '+to);toast(`Sent to ${esc(to)}. Undo (8s)`,()=>{act('Undid send to '+to);nv2('compose');$('#ct').value=keep[0];$('#cs').value=keep[1];$('#cb').value=keep[2];wc()},8000);nv2('inbox')}}
+const keep=[to,$('#cs').value,b.value];
+if(DEMO){burst(...ctr(x));act('Sent new message to '+to);toast(`Sent to ${esc(to)}. Undo (8s)`,()=>{act('Undid send to '+to);nv2('compose');$('#ct').value=keep[0];$('#cs').value=keep[1];$('#cb').value=keep[2];wc()},8000);nv2('inbox');return}
+x.disabled=true;er.textContent='Sending…';
+api('/messages/send',{method:'POST',body:{to:to,subject:$('#cs').value.trim(),body:b.value}}).then(()=>{burst(...ctr(x));act('Sent new message to '+to);toast(`Sent to ${esc(to)}.`);nv2('inbox')}).catch(err=>{er.textContent=err.message||'Could not send the message.';x.disabled=false})}}
 },true);
 document.addEventListener('input',e=>{if(e.target.id==='cb')wc()});
 document.addEventListener('click',e=>{const k=e.target.closest?.('[data-tk]');if(k&&!TK[+k.dataset.tk].x)burst(...ctr(k))},true);
