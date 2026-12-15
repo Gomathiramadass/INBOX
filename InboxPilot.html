@@ -28,6 +28,10 @@ h2.dl{font:650 clamp(2.25rem,1.6rem + 3vw,4rem)/1 var(--df);font-variation-setti
 .b1{background:linear-gradient(110deg,#F2B84B,#FFD98A 45%,#F2B84B) 100% 0/220% 100%;color:var(--ons);transition:background-position .7s var(--eo),box-shadow .3s,transform .2s}.b1:hover{background-position:0 0;box-shadow:0 0 0 1px rgba(242,184,75,.45),0 8px 40px -8px rgba(242,184,75,.5)}
 .b2,.b3{border:1px solid var(--ls)}.b2:hover,.b3:hover{background:var(--raised)}.b3{color:var(--cor);border-color:var(--cor)}.b3:hover{background:var(--cor);color:#fff}
 .b1:active,.b2:active,.b3:active{transform:scale(.97)}:is(.b1,.b2,.b3):disabled{opacity:.4;cursor:not-allowed}
+
+/* Hide scrollbars on the three independently-scrolling columns while keeping scroll */
+.rl::-webkit-scrollbar,.lsw::-webkit-scrollbar,.rdw::-webkit-scrollbar{display:none}
+.rl,.lsw,.rdw{scrollbar-width:none;-ms-overflow-style:none}
 .chip2{border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:13px;font-weight:550;background:color-mix(in oklab,var(--raised) 60%,transparent);transition:all .2s}button.chip2:hover,.chip2[aria-pressed=true]{border-color:var(--cir);background:color-mix(in oklab,var(--cir) 18%,transparent)}
 kbd{font:400 11px var(--mo);border:1px solid var(--ls);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:var(--cabin)}
 .glass{background:color-mix(in oklab,var(--cabin) 72%,transparent);backdrop-filter:blur(18px) saturate(140%);border:1px solid var(--line)}
