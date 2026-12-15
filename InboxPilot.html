@@ -59,7 +59,7 @@ kbd{font:400 11px var(--mo);border:1px solid var(--ls);border-bottom-width:2px;b
 .rl{border-right:1px solid var(--line);padding:16px 10px;display:flex;flex-direction:column;gap:2px;background:color-mix(in oklab,var(--hangar) 40%,var(--cabin));min-height:0;height:100%;overflow-y:auto}
 .rlh{font:700 17px var(--df);padding:6px 10px 14px}.ri{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;text-align:left;min-height:40px;font-size:15px;font-weight:520;color:var(--dim);transition:background .2s}.ri:hover{background:var(--raised);color:var(--tx)}.ri.on{background:var(--raised);color:var(--tx)}.ri b{margin-left:auto;font:400 12px var(--mo)}.rl hr{border:0;border-top:1px solid var(--line);margin:8px 0;width:100%}
 .rf{margin-top:auto;padding:10px;font-size:13px;color:var(--dim)}.rf b{color:var(--jade);font:500 14px var(--mo)}
-.mn{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);grid-template-rows:1fr;min-width:0;height:100%;overflow:hidden}.mn.one{display:block;padding:clamp(18px,3vw,36px);height:100%;overflow-y:auto}
+.mn{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);grid-template-rows:1fr;min-width:0;min-height:0;height:100%;overflow:hidden}.mn.one{display:block;padding:clamp(18px,3vw,36px)}
 .lsw{border-right:1px solid var(--line);min-width:0;min-height:0;height:100%;overflow-y:auto}.lh{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
 .em{display:flex;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);position:relative;border-left:2px solid transparent;cursor:pointer;overflow:hidden;transition:background .2s,max-height .3s var(--eo),opacity .3s}.em:hover{background:var(--raised)}.em.on{background:var(--raised);border-left-color:var(--saf)}
 .tgl{font-size:17px;width:26px;height:26px;border-radius:6px;transition:transform .28s var(--eo)}.tgl:hover{background:var(--line);transform:scale(1.2)}.eb{min-width:0;flex:1}.eb b{display:flex;justify-content:space-between;gap:8px;font-size:15px}.eb small{display:block;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
@@ -343,44 +343,28 @@ h1.wt .ch{animation-play-state:paused}
 .ph{background:var(--ac);color:#000;padding:1px 4px;border-radius:4px;font-size:0.85em}
 .src{display:inline-block;font-size:11px;padding:1px 6px;border-radius:10px;background:var(--raised);margin-left:6px;color:var(--dim)}
 .rsn{font-size:11px;color:var(--faint);margin-left:4px}
-
-/* ===== InboxPilot loaders ===== */
-.lot{position:relative;width:min(100%,300px);aspect-ratio:4/3;margin:6px auto 0;border-radius:18px;overflow:hidden;background:radial-gradient(120% 90% at 50% 110%,#5a3a8a 0%,#2a2c66 55%,#1a1c3c 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.lot svg{display:block;width:100%;height:100%}
-.ldm{display:grid;justify-items:center;gap:6px;padding:6px 0 10px;text-align:center}
-.ldm .mo{font-size:12.5px;color:var(--dim)}
-.ldm .mo::after{content:"";display:inline-block;width:1.4em;text-align:left;animation:dts 1.2s steps(1) infinite}
-@keyframes dts{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
-.fl{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 12px;color:var(--dim)}
-.fl.sm{padding:10px 12px;flex-direction:row;gap:12px}
-.fl svg{width:150px;height:62px;overflow:visible}
-.fl.sm svg{width:96px;height:40px}
-.fl .arc{fill:none;stroke:var(--ls);stroke-width:1.6;stroke-dasharray:3 6;animation:arcd 1.4s linear infinite}
-@keyframes arcd{to{stroke-dashoffset:-18}}
-.fl .trail{fill:none;stroke:var(--ac,#F2B84B);stroke-width:2.4;stroke-linecap:round;stroke-dasharray:26 174;animation:trl 2.2s var(--io) infinite;opacity:.9}
-@keyframes trl{from{stroke-dashoffset:26}to{stroke-dashoffset:-174}}
-.fl .pln{offset-path:path("M8 52 Q 75 -26 142 52");offset-rotate:auto;animation:fly2 2.2s var(--io) infinite;fill:var(--ac,#F2B84B)}
-@keyframes fly2{from{offset-distance:0%;opacity:0}12%{opacity:1}88%{opacity:1}to{offset-distance:100%;opacity:0}}
-.fl .rl{display:flex;gap:7px}
-.fl .rl i{width:7px;height:7px;border-radius:50%;background:var(--ls);animation:rlt 1.2s ease-in-out infinite;animation-delay:calc(var(--k)*140ms)}
-@keyframes rlt{0%,100%{background:var(--ls);box-shadow:none}35%{background:var(--ac,#F2B84B);box-shadow:0 0 8px var(--ac,#F2B84B)}}
-.fl b{font:600 .85rem var(--df);color:var(--tx)}
-.fl .mo{font-size:12px}
-.shm{position:relative;overflow:hidden;background:var(--raised);border-radius:6px}
-.shm::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in oklab,var(--ac,#F2B84B) 28%,transparent),transparent);animation:shmr 1.5s var(--io) infinite}
-@keyframes shmr{to{transform:translateX(100%)}}
-.sk-r{display:flex;gap:12px;align-items:center;padding:12px 14px;opacity:0;animation:skin .5s var(--eo) forwards;animation-delay:calc(var(--i)*70ms)}
-@keyframes skin{to{opacity:1}}
-.sk-r .shm.d{width:26px;height:26px;border-radius:50%;flex:none}
-.sk-r .c{flex:1;display:grid;gap:8px}
-.sk-r .shm{height:10px}
-.sp{position:relative;display:inline-block;width:7px;height:7px;border:0;border-radius:50%;background:currentColor;vertical-align:middle;margin:0 12px 0 10px;animation:rlt2 1s ease-in-out infinite .15s}
-.sp::before,.sp::after{content:"";position:absolute;top:0;width:7px;height:7px;border-radius:50%;background:currentColor;animation:rlt2 1s ease-in-out infinite}
-.sp::before{left:-12px;animation-delay:0s}.sp::after{left:12px;animation-delay:.3s}
-@keyframes rlt2{0%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1.15)}}
-[data-mo="calm"] .fl .pln,[data-mo="calm"] .fl .trail,[data-mo="calm"] .shm::after{animation:none!important}
-@media(prefers-reduced-motion:reduce){.fl .pln,.fl .trail,.shm::after,.fl .arc{animation:none!important}.fl .pln{offset-distance:50%}}
-</style><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,100..900,0..100,0..1;1,9..144,100..900,0..100,0..1&display=swap" rel="stylesheet"></head><body>
+/* InboxPilot loaders: runway lights (triple dot) + send animation */
+.pil{display:inline-flex;align-items:center;gap:7px;height:1em;vertical-align:middle}
+.pil i{position:relative;display:block;width:9px;height:9px;border-radius:50%;background:var(--c);opacity:.28;transform:scale(.7);animation:pil 1.3s var(--io) infinite;animation-delay:calc(var(--n)*.17s)}
+.pil i::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--c);opacity:0;animation:pilr 1.3s var(--eo) infinite;animation-delay:calc(var(--n)*.17s)}
+.pil i:nth-child(1){--c:var(--cor);--n:0}.pil i:nth-child(2){--c:var(--sfi);--n:1}.pil i:nth-child(3){--c:var(--cir);--n:2}
+@keyframes pil{0%,100%{opacity:.28;transform:scale(.7)}30%{opacity:1;transform:scale(1.18);box-shadow:0 0 14px 1px color-mix(in oklab,var(--c) 55%,transparent)}60%{opacity:.55;transform:scale(.88);box-shadow:none}}
+@keyframes pilr{0%{opacity:.8;transform:scale(1)}60%,100%{opacity:0;transform:scale(2.6)}}
+.pil.lg{gap:11px}.pil.lg i{width:12px;height:12px}
+.pil.sm{gap:4px;height:.8em}.pil.sm i{width:5px;height:5px;background:currentColor;--c:currentColor}.pil.sm i::after{display:none}
+.ldr{display:flex;align-items:center;gap:12px;color:var(--dim);font:500 .92rem var(--df)}
+.ldb{display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px 0 20px;color:var(--dim);font:500 .9rem var(--df)}
+.skr{display:flex;gap:12px;align-items:center;padding:12px 14px;margin-bottom:6px}
+.skb{display:block;height:10px;border-radius:5px;background:linear-gradient(100deg,var(--raised) 30%,color-mix(in oklab,var(--saf) 20%,var(--raised)) 50%,var(--raised) 70%) 100% 0/250% 100%;animation:shm 1.2s linear infinite}
+.snd{position:fixed;inset:0;z-index:270;display:grid;place-items:center;padding:16px;background:rgba(8,8,24,.62);backdrop-filter:blur(8px);animation:sndin .25s var(--eo)}
+@keyframes sndin{from{opacity:0}}
+.snd .sc2{width:min(340px,100%);border-radius:22px;padding:14px 14px 22px;text-align:center;animation:pp .45s var(--eo)}
+.snd .lt2{width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;display:grid;place-items:center;margin-bottom:16px;background:radial-gradient(circle at 50% 35%,#3A3E8C,#14163A 75%)}
+.snd .sc2 b{display:block;font:700 1.15rem var(--df);color:var(--tx)}
+.snd .sc2 p{margin-top:4px;font-size:.9rem;color:var(--dim)}
+@media(prefers-reduced-motion:reduce){.pil i,.pil i::after,.skb{animation:none!important}.pil i{opacity:.9;transform:none}}
+:root[data-rm="1"] .pil i,:root[data-rm="1"] .pil i::after,:root[data-rm="1"] .skb{animation:none!important}:root[data-rm="1"] .pil i{opacity:.9;transform:none}
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js" defer></script><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,100..900,0..100,0..1;1,9..144,100..900,0..100,0..1&display=swap" rel="stylesheet"></head><body>
 <div id="pg"></div>
 <header class="nv" id="nv"><div class="wr"><div><a class="logo" href="#top"><i>✈</i>InboxPilot</a>
 <nav class="nl" aria-label="Primary"><a href="#app">Product</a><a href="#route">Workflow</a><a href="#trust">Trust</a><a href="#pricing">Pricing</a></nav>
@@ -471,28 +455,10 @@ Sam</div><div class="dfo"><div class="mo">Sends to: Maya Ortiz</div><div class="
 <section class="sc fin" id="join"><div class="wr"><h2 class="dl">Ready for takeoff?</h2><p class="lead">Connect in minutes. Read-only is one tap.</p><div class="ctas"><a class="b1" href="#app" data-go="onboard">Connect Gmail</a><a class="b2" href="#app" data-go="onboard">Connect Outlook</a></div></div></section>
 </main>
 <footer><div class="wr"><span>© InboxPilot · Concept / pre-MVP</span><span>Security: security@yourdomain.com</span><a href="#top">Back to top ↑</a></div></footer>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
-<script type="application/json" id="lotData">{"nm":"Paperplane","ddd":0,"h":600,"w":800,"meta":{"g":"@lottiefiles/toolkit-js 0.33.2"},"layers":[{"ty":0,"nm":"Pre-comp 1","sr":1,"st":0,"op":147,"ip":0,"hd":false,"ddd":0,"bm":0,"hasMask":false,"ao":0,"ks":{"a":{"a":0,"k":[400,300,0],"ix":1},"s":{"a":0,"k":[179,179,100],"ix":6},"sk":{"a":0,"k":0},"p":{"a":0,"k":[406,306,0],"ix":2},"r":{"a":0,"k":0,"ix":10},"sa":{"a":0,"k":0},"o":{"a":0,"k":100,"ix":11}},"ef":[],"w":800,"h":600,"refId":"comp_0","ind":1}],"v":"5.5.8","fr":50,"op":147,"ip":0,"assets":[{"nm":"","id":"comp_0","layers":[{"ty":4,"nm":"planete Outlines - Group 4","sr":1,"st":0,"op":151,"ip":0,"hd":false,"ddd":0,"bm":0,"hasMask":false,"ao":0,"ks":{"a":{"a":0,"k":[453.672,304.756,0],"ix":1},"s":{"a":0,"k":[50,50,100],"ix":6},"sk":{"a":0,"k":0},"p":{"a":1,"k":[{"o":{"x":0.167,"y":0.167},"i":{"x":0.833,"y":0.833},"s":[468.336,323.378,0],"t":0,"ti":[29,0,0],"to":[-29,0,0]},{"s":[294.336,323.378,0],"t":102}],"ix":2},"r":{"a":0,"k":0,"ix":10},"sa":{"a":0,"k":0},"o":{"a":1,"k":[{"o":{"x":0.167,"y":0.167},"i":{"x":0.833,"y":0.833},"s":[0],"t":0},{"o":{"x":0.167,"y":0.167},"i":{"x":0.833,"y":0.833},"s":[50],"t":38},{"o":{"x":0.167,"y":0.167},"i":{"x":0.833,"y":0.833},"s":[50],"t":88},{"s":[0],"t":120}],"ix":11}},"ef":[],"shapes":[{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"Group 4","ix":1,"cix":2,"np":2,"it":[{"ty":"sh","bm":0,"hd":false,"mn":"ADBE Vector Shape - Group","nm":"Path 1","ix":1,"d":1,"ks":{"a":0,"k":{"c":true,"i":[[6.742,0],[0.741,-0.14],[0,0.074],[13.484,0],[1.669,-0.361],[19.79,0],[3.317,-19.082],[2.691,0],[0,-13.484],[-0.048,-0.629],[2.405,0],[0,-6.742],[-6.742,0],[0,0],[0,6.743]],"o":[[-0.781,0],[0.001,-0.074],[0,-13.484],[-1.778,0],[-3.594,-18.742],[-20.03,0],[-2.421,-0.804],[-13.485,0],[0,0.642],[-1.89,-1.199],[-6.742,0],[0,6.743],[0,0],[6.742,0],[0,-6.742]],"v":[[75.134,16.175],[72.85,16.396],[72.856,16.175],[48.44,-8.241],[43.262,-7.685],[3.406,-40.591],[-36.571,-6.995],[-44.269,-8.241],[-68.685,16.175],[-68.604,18.079],[-75.133,16.175],[-87.341,28.383],[-75.133,40.592],[75.134,40.592],[87.342,28.383]]},"ix":2}},{"ty":"fl","bm":0,"hd":false,"mn":"ADBE Vector Graphic - Fill","nm":"Fill 1","c":{"a":0,"k":[1,0.9176,0.9529],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[453.672,304.756],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]}],"ind":1},{"ty":4,"nm":"Merged Shape Layer","sr":1,"st":0,"op":151,"ip":0,"hd":false,"ddd":0,"bm":0,"hasMask":false,"ao":0,"ks":{"a":{"a":0,"k":[664.319,256.2,0],"ix":1},"s":{"a":0,"k":[100,100,100],"ix":6},"sk":{"a":0,"k":0},"p":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[390.319,298.2,0],"t":0,"ti":[0,0,0],"to":[0,-2.583,0]},{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[390.319,282.7,0],"t":44,"ti":[0,0,0],"to":[0,0,0]},{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[390.319,319.25,0],"t":110,"ti":[0,0,0],"to":[0,0,0]},{"s":[390.319,298.2,0],"t":150}],"ix":2},"r":{"a":1,"k":[{"o":{"x":0.547,"y":0},"i":{"x":0.667,"y":1},"s":[0],"t":0},{"o":{"x":0.333,"y":0},"i":{"x":0.845,"y":1},"s":[35],"t":77},{"s":[0],"t":150}],"ix":10},"sa":{"a":0,"k":0},"o":{"a":0,"k":100,"ix":11}},"ef":[],"shapes":[{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"planete Outlines - Group 1","ix":1,"cix":2,"np":1,"it":[{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"Group 1","ix":1,"cix":2,"np":2,"it":[{"ty":"sh","bm":0,"hd":false,"mn":"ADBE Vector Shape - Group","nm":"Path 1","ix":1,"d":1,"ks":{"a":0,"k":{"c":true,"i":[[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0]],"v":[[18.967,-3.189],[-18.967,19.935],[-0.949,-19.935]]},"ix":2}},{"ty":"fl","bm":0,"hd":false,"mn":"ADBE Vector Graphic - Fill","nm":"Fill 1","c":{"a":0,"k":[0.5059,0,0.2196],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[236.879,292.737],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"tr","a":{"a":0,"k":[236.879,292.737],"ix":1},"s":{"a":0,"k":[50,50],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[633.939,275.369],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"planete Outlines - Group 2","ix":2,"cix":2,"np":1,"it":[{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"Group 2","ix":1,"cix":2,"np":2,"it":[{"ty":"sh","bm":0,"hd":false,"mn":"ADBE Vector Shape - Group","nm":"Path 1","ix":1,"d":1,"ks":{"a":0,"k":{"c":true,"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]],"v":[[-98.335,64.79],[-105.619,4.984],[105.619,-64.79],[-80.316,24.919]]},"ix":2}},{"ty":"fl","bm":0,"hd":false,"mn":"ADBE Vector Graphic - Fill","nm":"Fill 1","c":{"a":0,"k":[0.8196,0.0392,0.3765],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[316.247,247.882],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"tr","a":{"a":0,"k":[316.247,247.882],"ix":1},"s":{"a":0,"k":[50,50],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[673.623,252.941],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"planete Outlines - Group 3","ix":3,"cix":2,"np":1,"it":[{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"Group 3","ix":1,"cix":2,"np":2,"it":[{"ty":"sh","bm":0,"hd":false,"mn":"ADBE Vector Shape - Group","nm":"Path 1","ix":1,"d":1,"ks":{"a":0,"k":{"c":true,"i":[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],"v":[[-133.812,-42.171],[133.812,-75.141],[5.765,75.141],[-61.708,18.402],[124.227,-71.307],[-87.011,-1.534]]},"ix":2}},{"ty":"fl","bm":0,"hd":false,"mn":"ADBE Vector Graphic - Fill","nm":"Fill 1","c":{"a":0,"k":[1,0.0667,0.4745],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[297.638,254.4],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"tr","a":{"a":0,"k":[297.638,254.4],"ix":1},"s":{"a":0,"k":[50,50],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[664.319,256.2],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]}],"ind":2},{"ty":4,"nm":"planete Outlines - Group 5","sr":1,"st":0,"op":151,"ip":0,"hd":false,"ddd":0,"bm":0,"hasMask":false,"ao":0,"ks":{"a":{"a":0,"k":[171.76,193.166,0],"ix":1},"s":{"a":0,"k":[50,50,100],"ix":6},"sk":{"a":0,"k":0},"p":{"a":1,"k":[{"o":{"x":0.167,"y":0.167},"i":{"x":0.833,"y":0.833},"s":[327.38,267.583,0],"t":0,"ti":[-25.833,0,0],"to":[25.833,0,0]},{"s":[482.38,267.583,0],"t":150}],"ix":2},"r":{"a":0,"k":0,"ix":10},"sa":{"a":0,"k":0},"o":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[0],"t":0},{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[100],"t":45},{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[100],"t":102},{"s":[0],"t":150}],"ix":11}},"ef":[],"shapes":[{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"Group 5","ix":1,"cix":2,"np":2,"it":[{"ty":"sh","bm":0,"hd":false,"mn":"ADBE Vector Shape - Group","nm":"Path 1","ix":1,"d":1,"ks":{"a":0,"k":{"c":true,"i":[[13.485,0],[4.38,-4.171],[21.913,0],[3.575,-18.765],[1.851,0],[0,-13.484],[-0.011,-0.291],[1.599,0],[0,-6.743],[-6.742,0],[0,0],[0,13.485]],"o":[[-6.526,0],[-0.793,-21.719],[-19.806,0],[-1.734,-0.391],[-13.485,0],[0,0.293],[-1.4,-0.559],[-6.742,0],[0,6.742],[0,0],[13.485,0],[0,-13.484]],"v":[[59.669,-8.242],[42.84,-1.506],[2.287,-40.592],[-37.576,-7.638],[-42.962,-8.242],[-67.378,16.174],[-67.356,17.049],[-71.878,16.174],[-84.086,28.383],[-71.878,40.591],[59.669,40.591],[84.086,16.174]]},"ix":2}},{"ty":"fl","bm":0,"hd":false,"mn":"ADBE Vector Graphic - Fill","nm":"Fill 1","c":{"a":0,"k":[1,0.9176,0.9529],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[171.76,193.166],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]}],"ind":3}]}]}</script>
-<script>
-/* Loaders: ipl() = flight-path loader (all non-mail loading), mountLot() = Lottie paper plane (mail content only) */
-const ipl=(t,sub,sm)=>`<div class="fl${sm?' sm':''}" role="status" aria-live="polite"><svg viewBox="0 0 150 62" aria-hidden="true"><path class="arc" d="M8 52 Q 75 -26 142 52"/><path class="trail" pathLength="200" d="M8 52 Q 75 -26 142 52"/><path class="pln" d="M-9 -6 L9 0 L-9 6 L-5 0 Z"/></svg><div style="display:grid;gap:6px;justify-items:center"><b>${t}</b>${sub?`<span class="mo">${sub}</span>`:''}<span class="rl" aria-hidden="true"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i></span></div></div>`;
-const skRows=n=>[...Array(n)].map((_,i)=>`<div class="sk-r" style="--i:${i}"><div class="shm d"></div><div class="c"><div class="shm" style="width:${48+(i*13)%30}%"></div><div class="shm" style="width:${70+(i*7)%25}%"></div></div></div>`).join('');
-let _lot=null;
-function mountLot(){
-  if(_lot){try{_lot.destroy()}catch(_){}_lot=null}
-  const h=document.getElementById('lot');if(!h)return;
-  const fb=()=>{h.parentNode.innerHTML=ipl('Opening the message','Fetching the full text',1)};
-  if(!window.lottie){fb();return}
-  try{
-    const calm=(typeof RM==='function'&&RM());
-    _lot=lottie.loadAnimation({container:h,renderer:'svg',loop:true,autoplay:!calm,animationData:JSON.parse(document.getElementById('lotData').textContent),rendererSettings:{preserveAspectRatio:'xMidYMid slice'}});
-    if(calm)_lot.goToAndStop(60,true);
-  }catch(_){fb()}
-}
-</script>
 <script>
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],cl=(v,a,b)=>Math.min(b,Math.max(a,v)),sm=(a,b,x)=>{const t=cl((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const R=document.documentElement,RM=()=>matchMedia('(prefers-reduced-motion:reduce)').matches||R.dataset.rm==='1';
+const PIL=(c='')=>`<span class="pil ${c}" role="status" aria-label="Loading"><i></i><i></i><i></i></span>`;
 function scr(el,to,ms=400){if(!el)return;if(RM()){el.textContent=to;return}const s=performance.now(),A='·:-=+*#%@';(function t(n){const p=Math.min(1,(n-s)/ms);el.textContent=[...to].map((c,i)=>i/to.length<p||c===' '?c:A[Math.random()*A.length|0]).join('');if(p<1)requestAnimationFrame(t)})(s)}
 /* ===== API layer — InboxPilot client ===================================== */
 const API_BASE = window.INBOXPILOT_API || (location.origin + "/api/v1");
@@ -1008,7 +974,7 @@ async function bootData() {
 }
 
 /* Quiet states, drawn with the existing type and spacing. */
-const skel = () => `<div style="padding:6px 0">${ipl('Scanning your inbox','Sorting into lanes',1)}${skRows(5)}</div>`;
+const skel = () => `<div style="padding:14px"><div class="ldb">${PIL('lg')}<span>Sorting your inbox…</span></div>${[[62,88],[48,74],[70,56],[54,82]].map(w => `<div class="skr" aria-hidden="true"><span class="skb" style="width:28px;height:28px;border-radius:8px;flex:none"></span><div style="flex:1;display:grid;gap:9px"><span class="skb" style="width:${w[0]}%"></span><span class="skb" style="width:${w[1]}%;opacity:.7"></span></div></div>`).join("")}</div>`;
 const errBox = m => `<div style="padding:26px"><p role="alert" style="margin:0 0 12px">${escp(m)}</p><button class="b2" data-retry="1">Try again</button></div>`;
 
 function typeOut(e, full) {
@@ -1094,9 +1060,9 @@ $('#ap').innerHTML=rail()+h;if(m==='inbox')rdr();if(V[m+'P'])V[m+'P']()}
 /* reader + draft */
 let tt=0,dtm=[];const clr=()=>{dtm.forEach(clearTimeout);dtm=[]};
 function rdr(){const e=E[S.sel],el=$('#rdr');if(!el)return;if(!e){el.innerHTML='';return}if(!e.bodyLoaded&&!DEMO)loadBody(e);const d=e.d,ln=['Reading the thread','Writing in your tone','Checking your calendar'];
-el.innerHTML=`<div><h3>${e.s}</h3><p class="mo" style="color:var(--dim)">${e.f} · ${e.t}${e.tam===false?'':' am'}</p></div>${e.sched?`<div class="ban"><span>${e.f.split(' ')[0]} wants to meet Thursday</span><button class="b2" data-a="sug">Suggest times <kbd>S</kbd></button></div>`:''}<div class="sm"><h4>Message</h4>${e.bodyLoaded?`<div class="mb ${e.bodyOpen?'open':''}" id="mb">${escp(e.body||"(This message has no readable text body.)")}</div>${(e.body||"").length>900?`<div class="mbb"><button class="chip2" data-a="bodyMore">${e.bodyOpen?"Show less":"Show full message"}</button></div>`:""}`:`<div class="mb ldm"><div class="lot" id="lot" aria-hidden="true"></div><span class="mo" role="status">Opening the message</span></div>`}</div><div class="sm"><h4>Summary</h4><p id="smt">${e.shown?e.sum:''}</p><h4>Asks</h4><div class="ak" id="ak">${e.shown?e.asks.map(a=>`<span class="chip2">${a}</span>`).join(''):''}</div></div>
-${d?`<div class="gt" id="gt" data-s="${d.st}">${d.st==='work'?`<div class="dh"><b>Drafting</b><span class="mo">▌</span></div><div class="scn"><div id="scl">░░░░░░░░░░░░░░░░░░░░░░░░░░░░</div><span id="scx">${ln[0]}</span></div>`:`<div class="dh"><b>Draft reply · in your tone</b><button class="chip2" data-a="edit">✎ Edit</button></div>${e.low&&d.v===0?`<div class="ain">✦ I'm not sure about ${e.low}. Check this part.</div>`:''}<div class="dx" id="dx">${d.txt.replace(e.low&&d.v===0?e.low:'\u0000',m=>`<mark>${m}</mark>`).replace(/\[([^\]]+)\]/g,'<mark class="ph">[$1]</mark>')}</div><div class="dfo"><div class="mo">Sends to: ${e.f} · Subject: Re: ${e.s}</div><div>◆ Asks covered: ${e.asks.map(a=>a+' ✓').join('  ')}</div>${d.warnings?`<div class="mo" style="color:var(--cor);font-size:12.5px">⚠ ${d.warnings}</div>`:""}${d.assumptions?`<div class="mo" style="color:var(--dim);font-size:12.5px">💡 ${d.assumptions}</div>`:""}<div class="dbt"><button class="b2" data-a="regen">Regenerate ▾</button><button class="b2" data-a="short">Shorter</button><button class="b2" data-a="formal">More formal</button><button class="b1" data-a="send" ${d.st==='sent'||d.stream||d.placeholders?'disabled':''}>${d.st==='sent'?'Sent ✓' : d.placeholders?'Fill [brackets]':'Send ▸'}</button></div></div>`}</div>`:`<div><button class="b1" data-a="draft">Draft reply <kbd style="color:var(--ons)">R</kbd></button> <button class="b2" data-a="task">Create task <kbd>T</kbd></button> <button class="b2" data-a="snz">Snooze <kbd>H</kbd></button> <button class="b2" data-a="arc">Archive <kbd>E</kbd></button></div>`}`;
-mountLot();if(!e.shown){s=$('#smt');s.textContent=e.sum;e.shown=1;$('#ak').innerHTML=e.asks.map(a=>`<span class="chip2 stamp">${a}</span>`).join('')}
+el.innerHTML=`<div><h3>${e.s}</h3><p class="mo" style="color:var(--dim)">${e.f} · ${e.t}${e.tam===false?'':' am'}</p></div>${e.sched?`<div class="ban"><span>${e.f.split(' ')[0]} wants to meet Thursday</span><button class="b2" data-a="sug">Suggest times <kbd>S</kbd></button></div>`:''}<div class="sm"><h4>Message</h4>${e.bodyLoaded?`<div class="mb ${e.bodyOpen?'open':''}" id="mb">${escp(e.body||"(This message has no readable text body.)")}</div>${(e.body||"").length>900?`<div class="mbb"><button class="chip2" data-a="bodyMore">${e.bodyOpen?"Show less":"Show full message"}</button></div>`:""}`:`<div class="mb ldr">${PIL()}<span>Loading the full message…</span></div>`}</div><div class="sm"><h4>Summary</h4><p id="smt">${e.shown?e.sum:''}</p><h4>Asks</h4><div class="ak" id="ak">${e.shown?e.asks.map(a=>`<span class="chip2">${a}</span>`).join(''):''}</div></div>
+${d?`<div class="gt" id="gt" data-s="${d.st}">${d.st==='work'?`<div class="dh"><b>Drafting</b>${PIL()}</div><div class="scn"><div id="scl">░░░░░░░░░░░░░░░░░░░░░░░░░░░░</div><span id="scx">${ln[0]}</span></div>`:`<div class="dh"><b>Draft reply · in your tone</b><button class="chip2" data-a="edit">✎ Edit</button></div>${e.low&&d.v===0?`<div class="ain">✦ I'm not sure about ${e.low}. Check this part.</div>`:''}<div class="dx" id="dx">${d.txt.replace(e.low&&d.v===0?e.low:'\u0000',m=>`<mark>${m}</mark>`).replace(/\[([^\]]+)\]/g,'<mark class="ph">[$1]</mark>')}</div><div class="dfo"><div class="mo">Sends to: ${e.f} · Subject: Re: ${e.s}</div><div>◆ Asks covered: ${e.asks.map(a=>a+' ✓').join('  ')}</div>${d.warnings?`<div class="mo" style="color:var(--cor);font-size:12.5px">⚠ ${d.warnings}</div>`:""}${d.assumptions?`<div class="mo" style="color:var(--dim);font-size:12.5px">💡 ${d.assumptions}</div>`:""}<div class="dbt"><button class="b2" data-a="regen">Regenerate ▾</button><button class="b2" data-a="short">Shorter</button><button class="b2" data-a="formal">More formal</button><button class="b1" data-a="send" ${d.st==='sent'||d.stream||d.placeholders?'disabled':''}>${d.st==='sent'?'Sent ✓' : d.placeholders?'Fill [brackets]':'Send ▸'}</button></div></div>`}</div>`:`<div><button class="b1" data-a="draft">Draft reply <kbd style="color:var(--ons)">R</kbd></button> <button class="b2" data-a="task">Create task <kbd>T</kbd></button> <button class="b2" data-a="snz">Snooze <kbd>H</kbd></button> <button class="b2" data-a="arc">Archive <kbd>E</kbd></button></div>`}`;
+if(!e.shown){s=$('#smt');s.textContent=e.sum;e.shown=1;$('#ak').innerHTML=e.asks.map(a=>`<span class="chip2 stamp">${a}</span>`).join('')}
 if(d&&d.st==='work'){let k=0,p=0;const iv=setInterval(()=>{const a=$('#scl'),b=$('#scx');if(!a){clearInterval(iv);return}p=(p+2)%28;a.textContent=[...Array(28)].map((_,i)=>{const x=Math.abs(i-p);return x>2?'░':x>1?'▒':x>0?'▓':'█'}).join('');if(++k%12===0&&b)b.textContent=ln[Math.min(2,k/12|0)]},60)}}
 function demoDraft(e,v=0){clr();const i=E.indexOf(e),full=e.dr[v];e.d={st:'work',v,txt:''};rdr();dtm.push(setTimeout(()=>{if(E[i].d?.st!=='work')return;e.d={st:'ready',v,txt:'',stream:1};rdr();const w=full.split(/(\s+)/);let k=0;(function n(){if(!$('#dx')||E[S.sel]!==e)return;e.d.txt+=w[k++]||'';$('#dx').textContent=e.d.txt;if(k<w.length)dtm.push(setTimeout(n,RM()?0:30));else{e.d.stream=0;rdr()}})()},RM()?0:1900))}
 
@@ -1136,7 +1102,7 @@ async function draft(e,v=0){
 }
 const TD=["  ✉          \n   ╲         \n    ╲        \n     ╲       \n      ╲      \n═══════╪═════","             \n  ✉          \n   ╲         \n    ╲        \n     ╲       \n═══════╪═════","             \n             \n  ✉          \n   ╲         \n    ╲        \n═══════╪═════","             \n             \n             \n   ✉         \n    ╲        \n═══════╪═════","             \n             \n             \n             \n     ✉       \n═══════╪═════","             \n             \n             \n             \n             \n═════✓═╪═════"];
 function touch(host,done){if(RM()){done();return}const o=document.createElement('div');o.className='td';o.tabIndex=-1;host.appendChild(o);let k=0,end=()=>{clearInterval(iv);removeEventListener('keydown',esc);o.remove();done()},esc=e=>{if(e.key==='Escape')end()};addEventListener('keydown',esc);const iv=setInterval(()=>{o.textContent=TD[k];if(k===5)o.classList.add('ok');if(++k>5){clearInterval(iv);setTimeout(end,150)}},150);o.textContent=TD[0]}
-function demoSend(e){if(!e.d||e.d.st!=='ready'||e.d.stream)return;touch($('#gt'),()=>{e.d.st='sent';rdr();act('Sent reply to '+e.f.split(' ')[0]);scr($('#sv'),'3h 25m');toast(`Sent to ${e.f.split(' ')[0]}. Undo (8s)`,()=>{e.d.st='ready';rdr();toast('Send undone. Your draft is back.')})})}
+function demoSend(e){if(!e.d||e.d.st!=='ready'||e.d.stream||e.d.sending)return;e.d.sending=1;sendFx(e.f.split(' ')[0])(2000).then(()=>{e.d.sending=0;touch($('#gt'),()=>{e.d.st='sent';rdr();act('Sent reply to '+e.f.split(' ')[0]);scr($('#sv'),'3h 25m');toast(`Sent to ${e.f.split(' ')[0]}. Undo (8s)`,()=>{e.d.st='ready';rdr();toast('Send undone. Your draft is back.')})})})}
 
 /* Sending is approval-gated; the countdown comes from the server's send_at. */
 /* Gmail sending needs the gmail.send permission. When it is missing, open
@@ -1180,26 +1146,44 @@ async function resumePendingSend(){
     return false;
   }
 }
+const PLANE={"nm":"Paperplane","ddd":0,"h":600,"w":800,"meta":{"g":"@lottiefiles/toolkit-js 0.33.2"},"layers":[{"ty":0,"nm":"Pre-comp 1","sr":1,"st":0,"op":147,"ip":0,"hd":false,"ddd":0,"bm":0,"hasMask":false,"ao":0,"ks":{"a":{"a":0,"k":[400,300,0],"ix":1},"s":{"a":0,"k":[179,179,100],"ix":6},"sk":{"a":0,"k":0},"p":{"a":0,"k":[406,306,0],"ix":2},"r":{"a":0,"k":0,"ix":10},"sa":{"a":0,"k":0},"o":{"a":0,"k":100,"ix":11}},"ef":[],"w":800,"h":600,"refId":"comp_0","ind":1}],"v":"5.5.8","fr":50,"op":147,"ip":0,"assets":[{"nm":"","id":"comp_0","layers":[{"ty":4,"nm":"planete Outlines - Group 4","sr":1,"st":0,"op":151,"ip":0,"hd":false,"ddd":0,"bm":0,"hasMask":false,"ao":0,"ks":{"a":{"a":0,"k":[453.672,304.756,0],"ix":1},"s":{"a":0,"k":[50,50,100],"ix":6},"sk":{"a":0,"k":0},"p":{"a":1,"k":[{"o":{"x":0.167,"y":0.167},"i":{"x":0.833,"y":0.833},"s":[468.336,323.378,0],"t":0,"ti":[29,0,0],"to":[-29,0,0]},{"s":[294.336,323.378,0],"t":102}],"ix":2},"r":{"a":0,"k":0,"ix":10},"sa":{"a":0,"k":0},"o":{"a":1,"k":[{"o":{"x":0.167,"y":0.167},"i":{"x":0.833,"y":0.833},"s":[0],"t":0},{"o":{"x":0.167,"y":0.167},"i":{"x":0.833,"y":0.833},"s":[50],"t":38},{"o":{"x":0.167,"y":0.167},"i":{"x":0.833,"y":0.833},"s":[50],"t":88},{"s":[0],"t":120}],"ix":11}},"ef":[],"shapes":[{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"Group 4","ix":1,"cix":2,"np":2,"it":[{"ty":"sh","bm":0,"hd":false,"mn":"ADBE Vector Shape - Group","nm":"Path 1","ix":1,"d":1,"ks":{"a":0,"k":{"c":true,"i":[[6.742,0],[0.741,-0.14],[0,0.074],[13.484,0],[1.669,-0.361],[19.79,0],[3.317,-19.082],[2.691,0],[0,-13.484],[-0.048,-0.629],[2.405,0],[0,-6.742],[-6.742,0],[0,0],[0,6.743]],"o":[[-0.781,0],[0.001,-0.074],[0,-13.484],[-1.778,0],[-3.594,-18.742],[-20.03,0],[-2.421,-0.804],[-13.485,0],[0,0.642],[-1.89,-1.199],[-6.742,0],[0,6.743],[0,0],[6.742,0],[0,-6.742]],"v":[[75.134,16.175],[72.85,16.396],[72.856,16.175],[48.44,-8.241],[43.262,-7.685],[3.406,-40.591],[-36.571,-6.995],[-44.269,-8.241],[-68.685,16.175],[-68.604,18.079],[-75.133,16.175],[-87.341,28.383],[-75.133,40.592],[75.134,40.592],[87.342,28.383]]},"ix":2}},{"ty":"fl","bm":0,"hd":false,"mn":"ADBE Vector Graphic - Fill","nm":"Fill 1","c":{"a":0,"k":[1,0.9176,0.9529],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[453.672,304.756],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]}],"ind":1},{"ty":4,"nm":"Merged Shape Layer","sr":1,"st":0,"op":151,"ip":0,"hd":false,"ddd":0,"bm":0,"hasMask":false,"ao":0,"ks":{"a":{"a":0,"k":[664.319,256.2,0],"ix":1},"s":{"a":0,"k":[100,100,100],"ix":6},"sk":{"a":0,"k":0},"p":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[390.319,298.2,0],"t":0,"ti":[0,0,0],"to":[0,-2.583,0]},{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[390.319,282.7,0],"t":44,"ti":[0,0,0],"to":[0,0,0]},{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[390.319,319.25,0],"t":110,"ti":[0,0,0],"to":[0,0,0]},{"s":[390.319,298.2,0],"t":150}],"ix":2},"r":{"a":1,"k":[{"o":{"x":0.547,"y":0},"i":{"x":0.667,"y":1},"s":[0],"t":0},{"o":{"x":0.333,"y":0},"i":{"x":0.845,"y":1},"s":[35],"t":77},{"s":[0],"t":150}],"ix":10},"sa":{"a":0,"k":0},"o":{"a":0,"k":100,"ix":11}},"ef":[],"shapes":[{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"planete Outlines - Group 1","ix":1,"cix":2,"np":1,"it":[{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"Group 1","ix":1,"cix":2,"np":2,"it":[{"ty":"sh","bm":0,"hd":false,"mn":"ADBE Vector Shape - Group","nm":"Path 1","ix":1,"d":1,"ks":{"a":0,"k":{"c":true,"i":[[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0]],"v":[[18.967,-3.189],[-18.967,19.935],[-0.949,-19.935]]},"ix":2}},{"ty":"fl","bm":0,"hd":false,"mn":"ADBE Vector Graphic - Fill","nm":"Fill 1","c":{"a":0,"k":[0.5059,0,0.2196],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[236.879,292.737],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"tr","a":{"a":0,"k":[236.879,292.737],"ix":1},"s":{"a":0,"k":[50,50],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[633.939,275.369],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"planete Outlines - Group 2","ix":2,"cix":2,"np":1,"it":[{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"Group 2","ix":1,"cix":2,"np":2,"it":[{"ty":"sh","bm":0,"hd":false,"mn":"ADBE Vector Shape - Group","nm":"Path 1","ix":1,"d":1,"ks":{"a":0,"k":{"c":true,"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]],"v":[[-98.335,64.79],[-105.619,4.984],[105.619,-64.79],[-80.316,24.919]]},"ix":2}},{"ty":"fl","bm":0,"hd":false,"mn":"ADBE Vector Graphic - Fill","nm":"Fill 1","c":{"a":0,"k":[0.8196,0.0392,0.3765],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[316.247,247.882],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"tr","a":{"a":0,"k":[316.247,247.882],"ix":1},"s":{"a":0,"k":[50,50],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[673.623,252.941],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"planete Outlines - Group 3","ix":3,"cix":2,"np":1,"it":[{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"Group 3","ix":1,"cix":2,"np":2,"it":[{"ty":"sh","bm":0,"hd":false,"mn":"ADBE Vector Shape - Group","nm":"Path 1","ix":1,"d":1,"ks":{"a":0,"k":{"c":true,"i":[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],"v":[[-133.812,-42.171],[133.812,-75.141],[5.765,75.141],[-61.708,18.402],[124.227,-71.307],[-87.011,-1.534]]},"ix":2}},{"ty":"fl","bm":0,"hd":false,"mn":"ADBE Vector Graphic - Fill","nm":"Fill 1","c":{"a":0,"k":[1,0.0667,0.4745],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[297.638,254.4],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]},{"ty":"tr","a":{"a":0,"k":[297.638,254.4],"ix":1},"s":{"a":0,"k":[50,50],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[664.319,256.2],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]}],"ind":2},{"ty":4,"nm":"planete Outlines - Group 5","sr":1,"st":0,"op":151,"ip":0,"hd":false,"ddd":0,"bm":0,"hasMask":false,"ao":0,"ks":{"a":{"a":0,"k":[171.76,193.166,0],"ix":1},"s":{"a":0,"k":[50,50,100],"ix":6},"sk":{"a":0,"k":0},"p":{"a":1,"k":[{"o":{"x":0.167,"y":0.167},"i":{"x":0.833,"y":0.833},"s":[327.38,267.583,0],"t":0,"ti":[-25.833,0,0],"to":[25.833,0,0]},{"s":[482.38,267.583,0],"t":150}],"ix":2},"r":{"a":0,"k":0,"ix":10},"sa":{"a":0,"k":0},"o":{"a":1,"k":[{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[0],"t":0},{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[100],"t":45},{"o":{"x":0.333,"y":0},"i":{"x":0.667,"y":1},"s":[100],"t":102},{"s":[0],"t":150}],"ix":11}},"ef":[],"shapes":[{"ty":"gr","bm":0,"hd":false,"mn":"ADBE Vector Group","nm":"Group 5","ix":1,"cix":2,"np":2,"it":[{"ty":"sh","bm":0,"hd":false,"mn":"ADBE Vector Shape - Group","nm":"Path 1","ix":1,"d":1,"ks":{"a":0,"k":{"c":true,"i":[[13.485,0],[4.38,-4.171],[21.913,0],[3.575,-18.765],[1.851,0],[0,-13.484],[-0.011,-0.291],[1.599,0],[0,-6.743],[-6.742,0],[0,0],[0,13.485]],"o":[[-6.526,0],[-0.793,-21.719],[-19.806,0],[-1.734,-0.391],[-13.485,0],[0,0.293],[-1.4,-0.559],[-6.742,0],[0,6.742],[0,0],[13.485,0],[0,-13.484]],"v":[[59.669,-8.242],[42.84,-1.506],[2.287,-40.592],[-37.576,-7.638],[-42.962,-8.242],[-67.378,16.174],[-67.356,17.049],[-71.878,16.174],[-84.086,28.383],[-71.878,40.591],[59.669,40.591],[84.086,16.174]]},"ix":2}},{"ty":"fl","bm":0,"hd":false,"mn":"ADBE Vector Graphic - Fill","nm":"Fill 1","c":{"a":0,"k":[1,0.9176,0.9529],"ix":4},"r":1,"o":{"a":0,"k":100,"ix":5}},{"ty":"tr","a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"sk":{"a":0,"k":0,"ix":4},"p":{"a":0,"k":[171.76,193.166],"ix":2},"r":{"a":0,"k":0,"ix":6},"sa":{"a":0,"k":0,"ix":5},"o":{"a":0,"k":100,"ix":7}}]}],"ind":3}]}]};
+/* Paper plane overlay shown while a message is being sent. Returns fx(min): hides it after min ms. */
+function sendFx(name){
+  const o=document.createElement('div');o.className='snd';o.setAttribute('role','status');o.setAttribute('aria-live','polite');
+  o.innerHTML=`<div class="sc2 glass"><div class="lt2"></div><b>Sending to ${escp(name)}…</b><p>Your approved reply is on its way.</p></div>`;
+  document.body.appendChild(o);
+  const host=o.querySelector('.lt2');let a=null;
+  if(window.lottie){try{a=lottie.loadAnimation({container:host,renderer:'svg',loop:true,autoplay:!RM(),animationData:PLANE,rendererSettings:{preserveAspectRatio:'xMidYMid meet'}});if(RM())a.goToAndStop(75,true)}catch(_){a=null}}
+  if(!a)host.innerHTML=PIL('lg');
+  const t0=Date.now();
+  return min=>new Promise(r=>setTimeout(()=>{try{a&&a.destroy()}catch(_){}o.remove();r()},Math.max(0,(min==null?2000:min)-(Date.now()-t0))))
+}
 async function send(e){
-  if(!e||!e.d||e.d.st!=='ready'||e.d.stream)return;
+  if(!e||!e.d||e.d.st!=='ready'||e.d.stream||e.d.sending)return;
   if(DEMO||!e.draftId)return demoSend(e);
   if(e.d.placeholders&&e.d.placeholders.length){toast('Fill in the highlighted [brackets] before sending.',0,3500);return}
   const btn=$('[data-a="send"]');
   if(btn)btn.disabled=true;
+  e.d.sending=1;
+  const fx=sendFx(e.f.split(' ')[0]);
+  let r;
   try{
-    const r=await api('/drafts/'+e.draftId+'/send',{method:'POST'});
-    const at=r&&r.send_at?new Date(r.send_at).getTime():Date.now()+8000;
-    const ms=Math.max(800,at-Date.now());
-    const tok=r&&r.undo_token;
-    touch($('#gt'),()=>{
-      e.d.st='sent';rdr();act('Sent reply to '+e.f.split(' ')[0]);scr($('#sv'),'3h 25m');
-      toast(`Sent to ${e.f.split(' ')[0]}. Undo (8s)`,()=>undoSend(e,tok),ms);
-    });
+    r=await api('/drafts/'+e.draftId+'/send',{method:'POST'});
   }catch(err){
+    await fx(0);e.d.sending=0;
     if(btn)btn.disabled=false;
     if(err.code==='send_scope_missing'||err.code==='no_account'){gmailSendConsent({kind:'draft',draftId:e.draftId});return}
     toast(err.message||'Could not send.');
+    return;
   }
+  await fx(2000);e.d.sending=0;
+  const at=r&&r.send_at?new Date(r.send_at).getTime():Date.now()+8000;
+  const ms=Math.max(800,at-Date.now());
+  const tok=r&&r.undo_token;
+  touch($('#gt'),()=>{
+    e.d.st='sent';rdr();act('Sent reply to '+e.f.split(' ')[0]);scr($('#sv'),'3h 25m');
+    toast(`Sent to ${e.f.split(' ')[0]}. Undo (8s)`,()=>undoSend(e,tok),ms);
+  });
 }
 async function undoSend(e,tok){
   try{
@@ -1307,7 +1291,7 @@ V.settings=()=>{
     const syncUi = a.provider==="google"
       ? `<div style="margin-top:8px">
           ${syncing.state==="running" ? `<div class="mo" style="font-size:12.5px">Syncing ${syncing.percent}%</div>` : ''}
-          <button class="${active?'b2':'b2'}" data-a="gsync" data-id="${a.id}" ${syncing.state==="running"?'disabled':''}>${syncing.state==="running"?'Syncing…':'Sync now'}</button>
+          <button class="${active?'b2':'b2'}" data-a="gsync" data-id="${a.id}" ${syncing.state==="running"?'disabled':''}>${syncing.state==="running"?PIL('sm')+' Syncing…':'Sync now'}</button>
           ${reconnect?'<button class="b1" data-a="gconnect" style="margin-left:8px">Reconnect</button>':''}
         </div>`
           : '';
@@ -1336,7 +1320,7 @@ V.settings=()=>{
 V.train=function(){
   const t=S.trainMsg;
   if(!t){
-    return `<h2 class="vt">Train the triage AI</h2>${S.trainDone?'<p class="lead" style="margin-top:0">No unlabeled mail left. New mail will appear here.</p>':ipl('Fetching a message','Picking one to label')}<div class="sr"><button class="b1" data-a="trainNext">Check for mail</button></div><p class="mo">Labels saved: ${S.trainCount||0}</p>`;
+    return `<h2 class="vt">Train the triage AI</h2><p class="lead" style="margin-top:0">${S.trainDone?'No unlabeled mail left. New mail will appear here.':PIL()+' Loading a message…'}</p><div class="sr"><button class="b1" data-a="trainNext">Check for mail</button></div><p class="mo">Labels saved: ${S.trainCount||0}</p>`;
   }
   const lanes=[["▲","Urgent",0],["◆","Needs reply",1],["●","FYI",2],["▤","Newsletter",3],["▫","Low priority",4]];
   return `<h2 class="vt">Train the triage AI</h2><p class="mo">Which lane does this really belong in? Press 0-4 or click a lane.</p>
@@ -1385,7 +1369,7 @@ async function saveLane(lane){
 
 // ── Accuracy dashboard ──
 V.accuracy=function(){
-  if(!S.accData)return `<h2 class="vt">Triage Accuracy</h2>${ipl('Pulling accuracy data','Counting correct lanes')}`;
+  if(!S.accData)return `<h2 class="vt">Triage Accuracy</h2><div class="ldr mo">${PIL()}<span>Loading accuracy data…</span></div>`;
   const d=S.accData;
   const pct=v=>Math.round((v||0)*100)+"%";
   if(!d.total)return `<h2 class="vt">Triage Accuracy</h2><p class="lead" style="margin-top:0">No labels yet.</p><p class="mo">Go to Settings → Train, label a few emails, then come back here.</p><div class="sr"><button class="b1" data-v="train">Start training</button></div>`;
@@ -1735,7 +1719,7 @@ function authRequired() {
     if (registerMode && !nm) { er.textContent = "Enter your name to create an account."; f.n.focus(); return; }
     submitted = true;
     f.querySelector(".b1").disabled = true;
-    f.querySelector(".b1").innerHTML = registerMode ? '<span class="sp"></span> Creating account' : '<span class="sp"></span> Signing in';
+    f.querySelector(".b1").innerHTML = registerMode ? PIL('sm')+' Creating account' : PIL('sm')+' Signing in';
     try {
       await loginFlow(em, pw, nm, registerMode);
       // Close only after the login response is fully accepted. Then mount
@@ -1904,7 +1888,7 @@ async function boot() {
     $('#avn').textContent = u.name;
     $('#ave').textContent = u.email;
     S.v = 'inbox'; S.f = -1; draw();
-    /* Cold visit: stay on the landing page. The sign-in modal opens only when the visitor clicks a CTA ([data-go]) or a request returns 401. */
+    authRequired();
   }
 }
 /* expose to the page-level click handler */
@@ -1976,9 +1960,9 @@ if(x=q('[data-cx]')){const k=x.dataset.cx,to=$('#ct').value.trim(),b=$('#cb'),er
 if(k==='ai'){if(!b.value.trim()){er.textContent='Write a few notes first, then polish them.';b.focus();return}const out=pol(b.value,CT2,to);b.classList.add('ty');if(rm()){b.value=out;b.classList.remove('ty');wc();return}const t0=performance.now();b.readOnly=true;(function k(n){const p=Math.min(1,(n-t0)/900);b.value=out.slice(0,Math.ceil(out.length*p));wc();if(p<1)requestAnimationFrame(k);else{b.classList.remove('ty');b.readOnly=false}})(t0)}
 if(k==='snd'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)){er.textContent='Enter a valid recipient, like maya@client.com.';$('#ct').focus();return}if(!b.value.trim()){er.textContent='The message is empty.';b.focus();return}
 const keep=[to,$('#cs').value,b.value];
-if(DEMO){burst(...ctr(x));act('Sent new message to '+to);toast(`Sent to ${esc(to)}. Undo (8s)`,()=>{act('Undid send to '+to);nv2('compose');$('#ct').value=keep[0];$('#cs').value=keep[1];$('#cb').value=keep[2];wc()},8000);nv2('inbox');return}
+if(DEMO){sendFx(to)(1800).then(()=>{burst(...ctr(x));act('Sent new message to '+to);toast(`Sent to ${esc(to)}. Undo (8s)`,()=>{act('Undid send to '+to);nv2('compose');$('#ct').value=keep[0];$('#cs').value=keep[1];$('#cb').value=keep[2];wc()},8000);nv2('inbox')});return}
 x.disabled=true;er.textContent='Sending…';
-api('/messages/send',{method:'POST',body:{to:to,subject:$('#cs').value.trim(),body:b.value}}).then(()=>{burst(...ctr(x));act('Sent new message to '+to);toast(`Sent to ${esc(to)}.`);nv2('inbox')}).catch(err=>{if(err.code==='send_scope_missing'||err.code==='no_account'){gmailSendConsent({kind:'new',to:to,subject:$('#cs').value.trim(),body:b.value});return}er.textContent=err.message||'Could not send the message.';x.disabled=false})}}
+const fx=sendFx(to);api('/messages/send',{method:'POST',body:{to:to,subject:$('#cs').value.trim(),body:b.value}}).then(async()=>{await fx(2000);burst(...ctr(x));act('Sent new message to '+to);toast(`Sent to ${esc(to)}.`);nv2('inbox')}).catch(async err=>{await fx(0);if(err.code==='send_scope_missing'||err.code==='no_account'){gmailSendConsent({kind:'new',to:to,subject:$('#cs').value.trim(),body:b.value});return}er.textContent=err.message||'Could not send the message.';x.disabled=false})}}
 },true);
 document.addEventListener('input',e=>{if(e.target.id==='cb')wc()});
 document.addEventListener('click',e=>{const k=e.target.closest?.('[data-tk]');if(k&&!TK[+k.dataset.tk].x)burst(...ctr(k))},true);
