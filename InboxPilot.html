@@ -1401,26 +1401,7 @@ V.insights=()=>{const d=INS[S.rng];return `<h2 class="vt">Insights</h2><div clas
 V.insightsP=()=>{const d=INS[S.rng];['i0','i1','i2'].forEach((x,i)=>scr($('#'+x),d[i],500))};
 V.sched=()=>`<h2 class="vt">Dev asked to meet Thursday</h2><p class="mo" style="color:var(--dim)">Proposed times · your time zone: IST, Dev's: CET</p><div class="rg" style="max-width:640px">${SLOTS.map((s,i)=>`<button class="sl2" data-sl="${i}" aria-pressed="${S.slot===i}"><span><b>${s[0]}</b> <span class="mo">${s[1]}</span></span><span class="mo">┃${s[2]}┃ ${s[3]}</span></button>`).join('')}</div><p style="color:var(--dim)">Attendees: Dev Patel. Nothing is added to the calendar until Dev accepts or you approve.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="b2" data-a="meet" aria-pressed="${S.meet}">${S.meet?'✓ Meet link added':'Add Meet link'}</button><button class="b2" data-a="chg">Change times</button><button class="b1" data-a="opts" style="margin-left:auto">Send options ▸</button></div>`;
 /* ── Board view (Kanban) ── */
-V.board=function(){
-  const lanes=[['▲','Urgent',0],['◆','Needs reply',1],['●','FYI',2],['▤','Newsletter',3],['▫','Low priority',4]];
-  const cols=CT.map((c,i)=>`<div class="col h${i}"><h3>${c[0]} ${c[1]} <span style="font-weight:400;font-size:.8rem;color:var(--dim)">(${CN[i]||0})</span></h3>${E.filter(m=>m.c===i).map(m=>`<div class="card" onclick="goBoardMsg(${m.id})"><h4>${escp(m.s||'(no subject)')}</h4><div class="mo">${escp(m.from_name||m.from_email||'Unknown')}</div><div class="p">${escp(m.p||'')}</div><div class="foot"><span class="mo">${m.t||''}</span><span class="chip">${m.review?'AI':'Rule'}</span></div></div>`).join('')}</div>`).join('');
-  return `<h2 class="vt">Board · Triage Kanban</h2><p class="mo">Drag or click a card to reclassify. Click a card to open full message.</p><div class="board">${cols}</div>`;
-};
 /* ── Week view (Calendar) ── */
-V.week=function(){
-  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const today=new Date();
-  const start=new Date(today);start.setDate(today.getDate()-today.getDay());
-  const cols=[];
-  for(let i=0;i<7;i++){
-    const d=new Date(start);d.setDate(start.getDate()+i);
-    const dayMsgs=E.filter(m=>{const dm=new Date(m.received_at||0);return dm.getDate()===d.getDate()&&dm.getMonth()===d.getMonth()&&dm.getFullYear()===d.getFullYear();});
-    const dayTasks=TK.filter(t=>{if(!t.due_at)return false;const dm=new Date(t.due_at);return dm.getDate()===d.getDate()&&dm.getMonth()===d.getMonth()&&dm.getFullYear()===d.getFullYear();});
-    const isToday=d.getDate()===today.getDate()&&d.getMonth()===today.getMonth()&&d.getFullYear()===today.getFullYear();
-    cols.push(`<div class="day${isToday?' today':''}"><h5>${days[d.getDay()]} ${d.getDate()}</h5>${[...dayMsgs,...dayTasks].map(it=>`<div class="item${it.from_email?'':' task'}"><div class="f">${escp(it.from_name||it.t||it.subject||'Untitled')}</div><div class="p">${escp((m=>m.snippet||m.preview||'')(it))}</div>${it.from_email?`<span class="tag">${escp(it.from_email)}</span>`:''}</div>`).join('')}</div>`);
-  }
-  return `<h2 class="vt">Week · ${start.toLocaleDateString(undefined,{month:'short',day:'numeric'})} - ${new Date(start.getDate()+6).toLocaleDateString(undefined,{month:'short',day:'numeric',year:start.getFullYear()!==today.getFullYear()?undefined:undefined})}</h2><div class="wk"><div class="wh">Day</div>${cols.map(c=>c).join('')}</div><p class="mo">Click any card to open the full message.</div>`;
-};
 const sw=(k,l)=>`<span class="sr"><span>${l}</span><button class="sw" role="switch" aria-checked="${!!S[k]}" data-sw="${k}"><span>${S[k]?'On':'Off'}</span><i></i></button></span>`;
 V.settings=()=>{
   const acctCard = a=>{
