@@ -1,0 +1,13 @@
+Flask==3.0.2
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.1.1
+Flask-JWT-Extended==4.7.4
+Flask-Limiter==4.1.1
+Flask-Cors==4.0.0
+APScheduler==3.11.3
+authlib==1.9.11
+argon2-cffi==25.1.0
+python-dotenv==1.0.1
+requests==2.32.3
+pydantic==2.13.4
+email-validator==2.4.0

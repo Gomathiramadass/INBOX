@@ -72,7 +72,7 @@ kbd{font:400 11px var(--mo);border:1px solid var(--ls);border-bottom-width:2px;b
 .gt::-webkit-scrollbar{display:none}
 .gt{scrollbar-width:none;-ms-overflow-style:none}
 @keyframes orb{to{--ang:360deg}}.gt[data-s="sent"]{animation:none;border-color:var(--jade);background:var(--cabin)}.gt[data-s="work"]{animation:none;border-color:var(--cir);background:var(--cabin)}
-.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}.dx{padding:18px;font:400 1.08rem/1.6 var(--sf);white-space:pre-wrap;max-width:72ch;min-height:140px}.dx:focus{outline:2px solid var(--cir);outline-offset:-2px}.dx mark{background:color-mix(in oklab,var(--cir) 30%,transparent);color:inherit;padding:0 2px;border-radius:3px}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}.dx{padding:18px;font:400 1.08rem/1.6 var(--sf);white-space:pre-wrap;max-width:72ch;min-height:140px;max-height:45vh;overflow-y:auto}.dx:focus{outline:2px solid var(--cir);outline-offset:-2px}.dx mark{background:color-mix(in oklab,var(--cir) 30%,transparent);color:inherit;padding:0 2px;border-radius:3px}
 /* full mail reader: never show only the 2-line list preview */
 .mb{white-space:pre-wrap;word-break:break-word;font:400 1rem/1.65 var(--sf);color:var(--tx);max-width:76ch;max-height:340px;overflow:auto;padding:2px 0 6px;scrollbar-width:thin}
 .mb.open{max-height:none}
@@ -194,7 +194,6 @@ html.xrv .rv:not(.in){opacity:0;transform:translateY(26px)}
 .rw.u{box-shadow:0 0 0 1px var(--t0),0 0 calc(var(--p)*34px) -6px var(--t0)}
 .dft{white-space:pre-wrap;font:450 15px/1.65 var(--sf);padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--raised);min-height:140px}
 #rdf::after{content:"▌";color:var(--saf);animation:blk 1s steps(1) infinite}@keyframes blk{50%{opacity:0}}
-.snd{position:relative;margin-top:16px;display:flex;align-items:center;gap:14px}.snd .b1{pointer-events:none;transition:filter .3s,transform .3s}.snd .b1.dn{filter:saturate(.4);transform:scale(.96)}
 .fl3{position:absolute;left:0;font-size:26px;color:var(--saf);opacity:clamp(0,calc((var(--p) - .35)*6),1);transform:translateX(calc((var(--p) - .35)*520px)) rotate(-8deg)}
 .s3{display:flex;gap:26px;flex-wrap:wrap}.s3 b{display:block;font:700 clamp(1.6rem,3vw,2.4rem)/1 var(--df);letter-spacing:-.03em}.s3 span{color:var(--dim);font-size:13px}
 .bars{display:flex;gap:8px;align-items:flex-end;height:110px;margin-top:22px}.bars i{flex:1;border-radius:6px 6px 0 0;background:linear-gradient(var(--saf),var(--cir));height:calc(var(--h)*clamp(0,calc(var(--p)*3 - var(--i)*.2),1)*1%)}
@@ -366,6 +365,29 @@ h1.wt .ch{animation-play-state:paused}
 .snd .sc2 p{margin-top:4px;font-size:.9rem;color:var(--dim)}
 @media(prefers-reduced-motion:reduce){.pil i,.pil i::after,.skb{animation:none!important}.pil i{opacity:.9;transform:none}}
 :root[data-rm="1"] .pil i,:root[data-rm="1"] .pil i::after,:root[data-rm="1"] .skb{animation:none!important}:root[data-rm="1"] .pil i{opacity:.9;transform:none}
+.snd{position:fixed;inset:0;z-index:270;display:grid;place-items:center;padding:16px;background:radial-gradient(70% 55% at 50% 46%,rgba(70,74,170,.5),rgba(8,8,24,.9));backdrop-filter:blur(10px);animation:sndin .3s var(--eo);transition:opacity .22s}
+.snd.out{opacity:0}
+@keyframes sndin{from{opacity:0}}
+.snd .sc2{display:flex;flex-direction:column;align-items:center;text-align:center;width:100%}
+.snd .lt2{width:min(560px,92vw);aspect-ratio:4/3;max-height:58vh}
+.snd .lt2 svg{display:block;width:100%;height:100%}
+.snd .sc2 b{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:-6px;font:700 1.2rem var(--df);color:#fff}
+.snd .sc2 p{margin-top:6px;font-size:.92rem;color:rgba(236,234,248,.7)}
+/* Workspace: rail, mail list and reader each scroll on their own; the page never does */
+html:has(body.inws){overflow:hidden}
+body.inws{overflow:hidden;overscroll-behavior:none}
+#ws{overflow:hidden;overscroll-behavior:none}
+#wm{position:relative;overflow:hidden;overflow:clip}
+#ws .app{position:absolute;inset:0;height:auto;min-height:0!important;grid-template-rows:minmax(0,1fr);overflow:hidden;overflow:clip}
+#ws .mn{min-height:0;height:100%;grid-template-rows:minmax(0,1fr);overflow:hidden;overflow:clip}
+#ws .rl,#ws .lsw,#ws .rdw,#ws .mn.one{min-height:0;height:100%;overflow-y:auto;overscroll-behavior:contain}
+#ws .rdw>*{flex:none}
+#ws .gt{flex:none;max-height:none;overflow:hidden}
+#ws .dx{min-height:200px}
+#ws,#ws *{scrollbar-width:none;-ms-overflow-style:none}
+#ws *::-webkit-scrollbar{display:none}
+@media(max-width:900px){#ws .mn{grid-template-rows:minmax(0,38%) minmax(0,1fr)}}
+@media(max-width:767px){#ws .app{grid-template-rows:auto minmax(0,1fr)}#ws .rl{height:auto;max-height:none;overflow-x:auto;overflow-y:hidden}}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js" defer></script><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,100..900,0..100,0..1;1,9..144,100..900,0..100,0..1&display=swap" rel="stylesheet"></head><body>
 <div id="pg"></div>
 <header class="nv" id="nv"><div class="wr"><div><a class="logo" href="#top"><i>✈</i>InboxPilot</a>
@@ -1152,13 +1174,13 @@ const PLANE={"nm":"Paperplane","ddd":0,"h":600,"w":800,"meta":{"g":"@lottiefiles
 /* Paper plane overlay shown while a message is being sent. Returns fx(min): hides it after min ms. */
 function sendFx(name){
   const o=document.createElement('div');o.className='snd';o.setAttribute('role','status');o.setAttribute('aria-live','polite');
-  o.innerHTML=`<div class="sc2 glass"><div class="lt2"></div><b>Sending to ${escp(name)}…</b><p>Your approved reply is on its way.</p></div>`;
+  o.innerHTML=`<div class="sc2"><div class="lt2"></div><b>Sending to ${escp(name)}${PIL()}</b><p>Your approved reply is on its way.</p></div>`;
   document.body.appendChild(o);
   const host=o.querySelector('.lt2');let a=null;
   if(window.lottie){try{a=lottie.loadAnimation({container:host,renderer:'svg',loop:true,autoplay:!RM(),animationData:PLANE,rendererSettings:{preserveAspectRatio:'xMidYMid meet'}});if(RM())a.goToAndStop(75,true)}catch(_){a=null}}
   if(!a)host.innerHTML=PIL('lg');
   const t0=Date.now();
-  return min=>new Promise(r=>setTimeout(()=>{try{a&&a.destroy()}catch(_){}o.remove();r()},Math.max(0,(min==null?2000:min)-(Date.now()-t0))))
+  return min=>new Promise(r=>setTimeout(()=>{o.classList.add('out');setTimeout(()=>{try{a&&a.destroy()}catch(_){}o.remove();r()},220)},Math.max(0,(min==null?2000:min)-(Date.now()-t0))))
 }
 async function send(e){
   if(!e||!e.d||e.d.st!=='ready'||e.d.stream||e.d.sending)return;
@@ -1467,7 +1489,7 @@ V.onboardP_tick=()=>{
   }
 };
 /* palette + shortcuts */
-const go=v=>{S.v=v;draw();mclose();viewLoad(v);$('#app').scrollIntoView({behavior:RM()?'auto':'smooth'})};
+const go=v=>{S.v=v;draw();mclose();viewLoad(v);if(!document.body.classList.contains('inws'))$('#app').scrollIntoView({behavior:RM()?'auto':'smooth'})};
 const CMD=[['Reply to Maya','R',()=>{S.v='inbox';S.f=-1;S.sel=0;draw();draft(E[0])}],['Snooze until Monday','H',snz],['Suggest meeting times','S',()=>go('sched')],['Go to Tasks','',()=>go('tasks')],['Go to Digest','',()=>go('digest')],['Go to Insights','',()=>go('insights')],['Go to Settings','',()=>go('settings')],['Connect Gmail','',()=>go('onboard')],['Switch theme','',()=>th()],['Show all shortcuts','?',()=>keys()]];
 function pal(){let q='',x=0;const r=m=>{const l=CMD.filter(c=>c[0].toLowerCase().includes(q.toLowerCase()));x=cl(x,0,l.length-1);$('#cl',m).innerHTML=l.map((c,i)=>`<button class="cmd ${i===x?'on':''}" data-c="${CMD.indexOf(c)}"><span>${c[0]}</span><kbd>${c[1]||'↵'}</kbd></button>`).join('');return l};modal(`<input id="cq" placeholder="Type a command, like: reply to Maya" aria-label="Command"><div id="cl" style="margin-top:8px"></div>`,m=>{let l=r(m);$('#cq',m).oninput=e=>{q=e.target.value;x=0;l=r(m)};m.onkeydown=e=>{if(e.key==='ArrowDown'){x++;l=r(m);e.preventDefault()}if(e.key==='ArrowUp'){x--;l=r(m);e.preventDefault()}if(e.key==='Enter'&&l[x]){mclose();l[x][2]()}}})}
 const KS=[['J / K','Next / previous email'],['Enter','Open thread'],['R','Draft reply'],['⌘ Enter','Send'],['S','Suggest meeting times'],['T','Create task from email'],['E','Archive'],['H','Snooze'],['1–5','Reclassify to Urgent … Low'],['⌘ K','Command palette'],['?','Show all shortcuts']];
@@ -1947,6 +1969,7 @@ CMD.push(['New message','C',()=>nv2('compose')],['Open board','B',()=>nv2('board
 /* rail extras + activity */
 const nav=()=>{const r=$('#ap .rl');if(r&&!$('.xn',r)){const f=$('.rf',r);[['compose','✎','Compose'],['board','▦','Board'],['week','▤','Week']].forEach(a=>{const b=document.createElement('button');b.className='ri xn'+(S.v===a[0]?' on':'');b.dataset.v=a[0];b.setAttribute('aria-label',a[2]);b.innerHTML=`<span>${a[1]}</span><span class="rn">${a[2]}</span><b></b>`;r.insertBefore(b,f)})}const n=$('#bn');if(n)n.textContent=LOG.length};
 const _e=draw;draw=function(){_e();nav()};nav();
+let _sk=null;const _e2=draw;draw=function(){const a=$('#ap'),m={};if(a)['.rl','.lsw','.rdw','.mn.one'].forEach(s=>{const n=a.querySelector(s);if(n)m[s]=n.scrollTop});const vk=S.v,lk=S.v+':'+S.f,rk=S.v+':'+S.sel;_e2();if(a&&_sk){const ok={'.rl':true,'.mn.one':_sk.v===vk,'.lsw':_sk.l===lk,'.rdw':_sk.r===rk};for(const s in m){if(ok[s]){const n=a.querySelector(s);if(n)n.scrollTop=m[s]}}}_sk={v:vk,l:lk,r:rk}};
 /* events */
 document.addEventListener('click',e=>{const t=e.target,q=s=>t.closest?.(s);let x;
 if(x=q('[data-cz]')){tgl()}else if(!q('#cz'))cz.hidden=true;
