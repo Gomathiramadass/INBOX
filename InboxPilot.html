@@ -416,6 +416,33 @@ body.inws{overflow:hidden;overscroll-behavior:none}
 *:focus-visible{outline:2px solid var(--cir);outline-offset:2px}
 @media(max-width:900px){#ws .mn{grid-template-rows:minmax(0,38%) minmax(0,1fr)}}
 @media(max-width:767px){#ws .app{grid-template-rows:auto minmax(0,1fr)}#ws .rl{height:auto;max-height:none;overflow-x:auto;overflow-y:hidden}}
+
+/* ── Board view (Kanban) ── */
+.board{display:grid;grid-template-columns:repeat(5,minmax(240px,1fr));gap:10px;padding:10px;overflow-x:auto}
+.col{border:1px solid var(--line);border-radius:10px;background:var(--raised);display:flex;flex-direction:column;min-height:300px}
+.col.h0{border-color:var(--cor)}.col.h1{border-color:var(--t1)}.col.h2{border-color:var(--t2)}.col.h3{border-color:var(--t3)}.col.h4{border-color:var(--t4)}
+.col h3{padding:10px;font:600 1rem var(--df);margin-bottom:8px;border-bottom:1px solid var(--line)}
+.card{border:1px solid var(--line);border-radius:8px;background:var(--cabin);margin:6px;padding:10px;cursor:pointer;transition:transform .1s}
+.card:hover{transform:translateY(-2px);border-color:var(--cir)}
+.card h4{font:500 .95rem var(--df);margin:0 0 4px 0}
+.card .mo{font-size:.8rem;color:var(--dim);margin:0 0 6px 0}
+.card .p{font-size:.85rem;color:var(--tx);white-space:pre-wrap;margin:0 0 8px 0;max-height:80px;overflow:hidden}
+.card .foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:.75rem;color:var(--dim)}
+.card .chip{font-size:.7rem;padding:2px 6px;border-radius:4px;background:var(--raised);color:var(--dim)}
+/* ── Week view ── */
+.wk{display:grid;grid-template-columns:60px repeat(7,1fr);gap:6px;padding:10px}
+.wk .wh{text-align:center;font:600 .85rem var(--df);padding:8px 4px;border-bottom:2px solid var(--line);color:var(--dim)}
+.wk .day{border:1px solid var(--line);border-radius:8px;background:var(--cabin);min-height:200px;display:flex;flex-direction:column;padding:8px}
+.wk .day.today{border-color:var(--cir);background:color-mix(in oklab,var(--cir) 8%,var(--cabin))}
+.wk .day h5{font:600 .85rem var(--df);margin:0 0 6px 0}
+.wk .day .item{border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-bottom:6px;font-size:.85rem;cursor:pointer}
+.wk .day .item:hover{background:var(--raised)}
+.wk .day .item .f{font-weight:600}
+.wk .day .item .p{font-size:.8rem;color:var(--dim);margin-top:2px;white-space:pre-wrap}
+.wk .day .item .tag{font-size:.7rem;padding:1px 6px;border-radius:4px;background:var(--raised);color:var(--dim);margin-top:4px;display:inline-block}
+/* ── Task item in week ── */
+.wk .day .item.task{border-left:3px solid var(--cir)}
+.wk .day .item.task .f{color:var(--cir)}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js" defer></script><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,100..900,0..100,0..1;1,9..144,100..900,0..100,0..1&display=swap" rel="stylesheet">
 <!-- Google Analytics 4 -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
@@ -1140,7 +1167,7 @@ let tu;function toast(m,u,ms=8000){$$('.tst').forEach(x=>x.remove());const t=doc
 function modal(h,after){mclose();const m=document.createElement('div');m.className='mod';m.id='md';m.innerHTML=`<div class="mdl glass" role="dialog" aria-modal="true">${h}</div>`;m.addEventListener('click',e=>{if(e.target===m)mclose()});document.body.appendChild(m);after&&after(m);$('input',m)?.focus()}
 const mclose=()=>$('#md')?.remove();
 /* app render */
-const rail=()=>`<nav class="rl" aria-label="Main"><div class="rlh">✈ <span>InboxPilot</span></div>${CT.map((c,i)=>`<button class="ri ${S.v==='inbox'&&S.f===i?'on':''}" data-lane="${i}" aria-label="${c[1]}"><span style="color:var(${c[2]})">${c[0]}</span><span class="rn">${c[1]}</span><b>${CN[i]}</b></button>`).join('')}<hr>${[['tasks','☐','Tasks',TK.filter(t=>!t.x).length],['digest','☀','Digest',''],['insights','▁▃▅','Insights',''],['sched','◷','Scheduling',''],['settings','⚙','Settings',''],['onboard','✈','Connect','']].map(a=>`<button class="ri ${S.v===a[0]?'on':''}" data-v="${a[0]}" aria-label="${a[2]}"><span>${a[1]}</span><span class="rn">${a[2]}</span><b>${a[3]}</b></button>`).join('')}<div class="rf"><button class="ri" data-a="pal" style="padding:0"><span class="mo">⌘K</span><span class="rn">Search</span></button><div class="rn" style="margin-top:8px">Saved <b id="sv">3h 20m</b></div></div></nav>`;
+const rail=()=>`<nav class="rl" aria-label="Main"><div class="rlh">✈ <span>InboxPilot</span></div>${CT.map((c,i)=>`<button class="ri ${S.v==='inbox'&&S.f===i?'on':''}" data-lane="${i}" aria-label="${c[1]}"><span style="color:var(${c[2]})">${c[0]}</span><span class="rn">${c[1]}</span><b>${CN[i]}</b></button>`).join('')}<hr>${[['tasks','☐','Tasks',TK.filter(t=>!t.x).length],['digest','☀','Digest',''],['insights','▁▃▅','Insights',''],['sched','◷','Scheduling',''],['board','◱','Board',''],['week','📅','Week',''],['settings','⚙','Settings',''],['onboard','✈','Connect','']].map(a=>`<button class="ri ${S.v===a[0]?'on':''}" data-v="${a[0]}" aria-label="${a[2]}"><span>${a[1]}</span><span class="rn">${a[2]}</span><b>${a[3]}</b></button>`).join('')}<div class="rf"><button class="ri" data-a="pal" style="padding:0"><span class="mo">⌘K</span><span class="rn">Search</span></button><div class="rn" style="margin-top:8px">Saved <b id="sv">3h 20m</b></div></div></nav>`;
 const hasLiveGoogle=()=>(S.accs||[]).some(a=>a.is_google&&a.status==='connected');
 const empty=(lane)=>`<div style="padding:30px"><pre class="asc" aria-hidden="true">      ·          ╱▏\n  ·          ╱╱  ▏\n        ·╱╱╱────╯   ·</pre><p><b>${lane===4?'Nothing low priority.':"You're clear."}</b> ${lane===4?'Everything here already has a home.':'Nothing needs a reply.'}</p></div>`;
 const noGmail=()=>`<div style="padding:30px"><p><b>Connect Gmail to load your real inbox.</b></p><p class="mo" style="color:var(--dim);margin-top:6px">This login has no Gmail account yet, so there is no live mail to show. Nothing here is simulated.</p><div style="margin-top:12px"><button class="b1" data-a="gconnect">Connect Gmail</button></div></div>`;
@@ -1333,6 +1360,15 @@ async function mkTask(e){
   }catch(err){toast(err.message||'Could not create the task.')}
 }
 
+function goBoardMsg(id){
+  const e=E.find(m=>m.id===id);
+  if(!e)return;
+  S.sel=E.indexOf(e);
+  S.v='inbox';S.f=-1;draw();
+  const el=document.querySelector('.em[data-i="'+S.sel+'"]');
+  if(el){el.scrollIntoView({behavior:'smooth',block:'center'});}
+}
+
 async function reclass(i,c){
   const e=E[i];
   if(!e)return;
@@ -1364,6 +1400,27 @@ const INS={7:['3h 20m','2h 10m','82%',[3,5,4,7,6,8,5],'Reply time dropped from 6
 V.insights=()=>{const d=INS[S.rng];return `<h2 class="vt">Insights</h2><div class="tg2" style="margin-top:6px">${[7,30].map(n=>`<button class="chip2" data-rg="${n}" aria-pressed="${S.rng===n}">${n} days</button>`).join('')}</div><div class="num3"><div><b id="i0">${d[0]}</b><small>Hours saved</small></div><div><b id="i1">${d[1]}</b><small>Median reply time</small></div><div><b id="i2">${d[2]}</b><small>Drafts accepted without edits</small></div></div><p>${d[4]}</p><svg viewBox="0 0 350 130" role="img" aria-label="Weekly email volume" style="width:100%;max-width:560px;margin-top:14px">${d[3].map((v,i)=>`<rect x="${i*50+8}" y="${110-v*12}" width="34" height="${v*12}" rx="3" fill="var(--cir)" opacity=".85"><animate attributeName="height" from="0" to="${v*12}" dur=".7s" fill="freeze"/><animate attributeName="y" from="110" to="${110-v*12}" dur=".7s" fill="freeze"/></rect>`).join('')}<text x="8" y="127" fill="var(--faint)" font-family="Martian Mono" font-size="10">▁▂▃▄▅▆▇█  Mon → Sun</text></svg>`};
 V.insightsP=()=>{const d=INS[S.rng];['i0','i1','i2'].forEach((x,i)=>scr($('#'+x),d[i],500))};
 V.sched=()=>`<h2 class="vt">Dev asked to meet Thursday</h2><p class="mo" style="color:var(--dim)">Proposed times · your time zone: IST, Dev's: CET</p><div class="rg" style="max-width:640px">${SLOTS.map((s,i)=>`<button class="sl2" data-sl="${i}" aria-pressed="${S.slot===i}"><span><b>${s[0]}</b> <span class="mo">${s[1]}</span></span><span class="mo">┃${s[2]}┃ ${s[3]}</span></button>`).join('')}</div><p style="color:var(--dim)">Attendees: Dev Patel. Nothing is added to the calendar until Dev accepts or you approve.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="b2" data-a="meet" aria-pressed="${S.meet}">${S.meet?'✓ Meet link added':'Add Meet link'}</button><button class="b2" data-a="chg">Change times</button><button class="b1" data-a="opts" style="margin-left:auto">Send options ▸</button></div>`;
+/* ── Board view (Kanban) ── */
+V.board=function(){
+  const lanes=[['▲','Urgent',0],['◆','Needs reply',1],['●','FYI',2],['▤','Newsletter',3],['▫','Low priority',4]];
+  const cols=CT.map((c,i)=>`<div class="col h${i}"><h3>${c[0]} ${c[1]} <span style="font-weight:400;font-size:.8rem;color:var(--dim)">(${CN[i]||0})</span></h3>${E.filter(m=>m.c===i).map(m=>`<div class="card" onclick="goBoardMsg(${m.id})"><h4>${escp(m.s||'(no subject)')}</h4><div class="mo">${escp(m.from_name||m.from_email||'Unknown')}</div><div class="p">${escp(m.p||'')}</div><div class="foot"><span class="mo">${m.t||''}</span><span class="chip">${m.review?'AI':'Rule'}</span></div></div>`).join('')}</div>`).join('');
+  return `<h2 class="vt">Board · Triage Kanban</h2><p class="mo">Drag or click a card to reclassify. Click a card to open full message.</p><div class="board">${cols}</div>`;
+};
+/* ── Week view (Calendar) ── */
+V.week=function(){
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const today=new Date();
+  const start=new Date(today);start.setDate(today.getDate()-today.getDay());
+  const cols=[];
+  for(let i=0;i<7;i++){
+    const d=new Date(start);d.setDate(start.getDate()+i);
+    const dayMsgs=E.filter(m=>{const dm=new Date(m.received_at||0);return dm.getDate()===d.getDate()&&dm.getMonth()===d.getMonth()&&dm.getFullYear()===d.getFullYear();});
+    const dayTasks=TK.filter(t=>{if(!t.due_at)return false;const dm=new Date(t.due_at);return dm.getDate()===d.getDate()&&dm.getMonth()===d.getMonth()&&dm.getFullYear()===d.getFullYear();});
+    const isToday=d.getDate()===today.getDate()&&d.getMonth()===today.getMonth()&&d.getFullYear()===today.getFullYear();
+    cols.push(`<div class="day${isToday?' today':''}"><h5>${days[d.getDay()]} ${d.getDate()}</h5>${[...dayMsgs,...dayTasks].map(it=>`<div class="item${it.from_email?'':' task'}"><div class="f">${escp(it.from_name||it.t||it.subject||'Untitled')}</div><div class="p">${escp((m=>m.snippet||m.preview||'')(it))}</div>${it.from_email?`<span class="tag">${escp(it.from_email)}</span>`:''}</div>`).join('')}</div>`);
+  }
+  return `<h2 class="vt">Week · ${start.toLocaleDateString(undefined,{month:'short',day:'numeric'})} - ${new Date(start.getDate()+6).toLocaleDateString(undefined,{month:'short',day:'numeric',year:start.getFullYear()!==today.getFullYear()?undefined:undefined})}</h2><div class="wk"><div class="wh">Day</div>${cols.map(c=>c).join('')}</div><p class="mo">Click any card to open the full message.</div>`;
+};
 const sw=(k,l)=>`<span class="sr"><span>${l}</span><button class="sw" role="switch" aria-checked="${!!S[k]}" data-sw="${k}"><span>${S[k]?'On':'Off'}</span><i></i></button></span>`;
 V.settings=()=>{
   const acctCard = a=>{
