@@ -29,12 +29,9 @@ h2.dl{font:650 clamp(2.25rem,1.6rem + 3vw,4rem)/1 var(--df);font-variation-setti
 .b2,.b3{border:1px solid var(--ls)}.b2:hover,.b3:hover{background:var(--raised)}.b3{color:var(--cor);border-color:var(--cor)}.b3:hover{background:var(--cor);color:#fff}
 .b1:active,.b2:active,.b3:active{transform:scale(.97)}:is(.b1,.b2,.b3):disabled{opacity:.4;cursor:not-allowed}
 
-/* Thin visible scrollbars on the three independently-scrolling columns */
-.rl::-webkit-scrollbar,.lsw::-webkit-scrollbar,.rdw::-webkit-scrollbar{width:6px;height:6px}
-.rl::-webkit-scrollbar-track,.lsw::-webkit-scrollbar-track,.rdw::-webkit-scrollbar-track{background:transparent}
-.rl::-webkit-scrollbar-thumb,.lsw::-webkit-scrollbar-thumb,.rdw::-webkit-scrollbar-thumb{background:color-mix(in oklab,var(--cir) 30%,transparent);border-radius:3px}
-.rl::-webkit-scrollbar-thumb:hover,.lsw::-webkit-scrollbar-thumb:hover,.rdw::-webkit-scrollbar-thumb:hover{background:var(--cir)}
-.rl,.lsw,.rdw{scrollbar-width:thin;-ms-overflow-style:auto}
+/* Hide scrollbars on the three independently-scrolling columns while keeping scroll */
+.rl::-webkit-scrollbar,.lsw::-webkit-scrollbar,.rdw::-webkit-scrollbar{display:none}
+.rl,.lsw,.rdw{scrollbar-width:none;-ms-overflow-style:none}
 .chip2{border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:13px;font-weight:550;background:color-mix(in oklab,var(--raised) 60%,transparent);transition:all .2s}button.chip2:hover,.chip2[aria-pressed=true]{border-color:var(--cir);background:color-mix(in oklab,var(--cir) 18%,transparent)}
 kbd{font:400 11px var(--mo);border:1px solid var(--ls);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:var(--cabin)}
 .glass{background:color-mix(in oklab,var(--cabin) 72%,transparent);backdrop-filter:blur(18px) saturate(140%);border:1px solid var(--line)}
