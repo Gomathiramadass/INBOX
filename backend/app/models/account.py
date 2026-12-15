@@ -114,6 +114,7 @@ class Message(db.Model):
     reason: Mapped[str | None] = mapped_column(String(120), nullable=True)
     source: Mapped[str | None] = mapped_column(String(10), nullable=True)  # "rule" | "ai"
     clean_body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    direction: Mapped[str] = mapped_column(String(10), default="received", nullable=False)  # "received" | "sent"
 
     # ---------- accuracy signals (Prompt 5) ----------
     needs_review: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -149,6 +150,7 @@ class Message(db.Model):
             "asks": self.asks,
             "deadline": self.deadline,
             "received_at": self.received_at.isoformat() if self.received_at else None,
+            "direction": self.direction,
             "archived": self.archived,
             "snoozed_until": self.snoozed_until.isoformat() if self.snoozed_until else None,
         }

@@ -414,6 +414,9 @@ body.inws{overflow:hidden;overscroll-behavior:none}
 
 /* ── Focus indicators ── */
 *:focus-visible{outline:2px solid var(--cir);outline-offset:2px}
+
+/* ── Sent mail badge ── */
+.sent-badge{font-size:.7rem;padding:1px 6px;border-radius:4px;background:color-mix(in oklab,var(--jade) 20%,var(--cabin));color:var(--jade);font-weight:600;margin-left:6px}
 @media(max-width:900px){#ws .mn{grid-template-rows:minmax(0,38%) minmax(0,1fr)}}
 @media(max-width:767px){#ws .app{grid-template-rows:auto minmax(0,1fr)}#ws .rl{height:auto;max-height:none;overflow-x:auto;overflow-y:hidden}}
 
@@ -759,6 +762,7 @@ const mapMsg = m => {
     f: m.from_name || m.from || m.from_email || m.sender || "Unknown sender",
     t: m.received_at ? hhmm(m.received_at) : (m.time || "--:--"),
     tam: false,
+    d: m.direction || "received",
     s: m.subject || "(no subject)",
     p: m.snippet || m.preview || (m.body_text ? String(m.body_text).slice(0, 96) : ""),
     sum: m.summary || m.thread_summary || "",
@@ -1172,7 +1176,7 @@ const hasLiveGoogle=()=>(S.accs||[]).some(a=>a.is_google&&a.status==='connected'
 const empty=(lane)=>`<div style="padding:30px"><pre class="asc" aria-hidden="true">      ·          ╱▏\n  ·          ╱╱  ▏\n        ·╱╱╱────╯   ·</pre><p><b>${lane===4?'Nothing low priority.':"You're clear."}</b> ${lane===4?'Everything here already has a home.':'Nothing needs a reply.'}</p></div>`;
 const noGmail=()=>`<div style="padding:30px"><p><b>Connect Gmail to load your real inbox.</b></p><p class="mo" style="color:var(--dim);margin-top:6px">This login has no Gmail account yet, so there is no live mail to show. Nothing here is simulated.</p><div style="margin-top:12px"><button class="b1" data-a="gconnect">Connect Gmail</button></div></div>`;
 const L=()=>E.filter((e,i)=>!S.gone[i]&&(S.f<0||e.c===S.f));
-function draw(){const m=S.v;let h;if(m==='inbox'){const l=L(),ld=!!S.loading,er=S.err;if(l.length&&!l.includes(E[S.sel]))S.sel=E.indexOf(l[0]);h=`<div class="mn"><div class="lsw"><div class="lh"><b>${S.f<0?'All mail':CT[S.f][1]}</b><button class="chip2" data-lane="-1" aria-pressed="${S.f<0}">All</button></div>${ld?skel():er?errBox(er):l.length?l.map(e=>{const i=E.indexOf(e);return `<div class="em ${i===S.sel?'on':''}" data-i="${i}" tabindex="0"><button class="tgl" data-rc="${i}" style="color:var(${CT[e.c][2]})" aria-label="${CT[e.c][1]}. Reclassify">${CT[e.c][0]}</button><div class="eb"><b>${e.f}<span class="mo">${e.t}</span></b><small>${e.s}</small><small>${e.p}</small><span class="src">${e.review?"Check lane":(e.src==="ai"?"AI":e.src==="correct"?"You":"Rule")}</span><span class="rsn"> ${escp(e.reason||"")}</span></div><div class="qa"><button data-q="r" data-i="${i}" aria-label="Draft reply">↩</button><button data-q="h" data-i="${i}" aria-label="Snooze">⏾</button><button data-q="t" data-i="${i}" aria-label="Create task">☐</button></div></div>`}).join(''):(S.f<0&&!hasLiveGoogle()?noGmail():empty(S.f))}</div><div class="rdw" id="rdr"></div></div>`}else h=`<div class="mn one">${V[m]()}</div>`;
+function draw(){const m=S.v;let h;if(m==='inbox'){const l=L(),ld=!!S.loading,er=S.err;if(l.length&&!l.includes(E[S.sel]))S.sel=E.indexOf(l[0]);h=`<div class="mn"><div class="lsw"><div class="lh"><b>${S.f<0?'All mail':CT[S.f][1]}</b><button class="chip2" data-lane="-1" aria-pressed="${S.f<0}">All</button></div>${ld?skel():er?errBox(er):l.length?l.map(e=>{const i=E.indexOf(e);return `<div class="em ${i===S.sel?'on':''}" data-i="${i}" tabindex="0"><button class="tgl" data-rc="${i}" style="color:var(${CT[e.c][2]})" aria-label="${CT[e.c][1]}. Reclassify">${CT[e.c][0]}</button><div class="eb"><b>${e.f}${e.d==="sent"?`<span class="sent-badge">Sent</span>`:""}<span class="mo">${e.t}</span></b><small>${e.s}</small><small>${e.p}</small><span class="src">${e.review?"Check lane":(e.src==="ai"?"AI":e.src==="correct"?"You":"Rule")}</span><span class="rsn"> ${escp(e.reason||"")}</span></div><div class="qa"><button data-q="r" data-i="${i}" aria-label="Draft reply">↩</button><button data-q="h" data-i="${i}" aria-label="Snooze">⏾</button><button data-q="t" data-i="${i}" aria-label="Create task">☐</button></div></div>`}).join(''):(S.f<0&&!hasLiveGoogle()?noGmail():empty(S.f))}</div><div class="rdw" id="rdr"></div></div>`}else h=`<div class="mn one">${V[m]()}</div>`;
 $('#ap').innerHTML=rail()+h;if(m==='inbox')rdr();if(V[m+'P'])V[m+'P']()}
 /* reader + draft */
 let tt=0,dtm=[];const clr=()=>{dtm.forEach(clearTimeout);dtm=[]};
