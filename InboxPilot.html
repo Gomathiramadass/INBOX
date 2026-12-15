@@ -2,6 +2,14 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>InboxPilot · Your inbox, sorted before you open it</title>
+<meta name="description" content="InboxPilot triages, drafts and schedules your email. Connect Gmail and Outlook. Nothing sends until you say so.">
+<meta property="og:title" content="InboxPilot · Your inbox, sorted before you open it">
+<meta property="og:description" content="InboxPilot triages, drafts and schedules your email. Connect Gmail and Outlook. Nothing sends until you say so.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://inboxpilot.onrender.com">
+<meta property="og:image" content="https://inboxpilot.onrender.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0F1024">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Martian+Mono:wght@300..600&family=Instrument+Serif:ital@0;1&family=Schibsted+Grotesk:wght@400..800&display=swap" rel="stylesheet">
 <style>
@@ -386,9 +394,39 @@ body.inws{overflow:hidden;overscroll-behavior:none}
 #ws .dx{min-height:200px}
 #ws,#ws *{scrollbar-width:none;-ms-overflow-style:none}
 #ws *::-webkit-scrollbar{display:none}
+
+/* ── Sticky mobile CTA ── */
+.mobile-cta{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:200;display:none}
+@media(max-width:767px){.mobile-cta{display:flex}}
+.mobile-cta .b1{width:min(280px,90vw);}
+
+/* ── Cookie consent banner ── */
+.cookie-banner{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:250;max-width:min(420px,92vw);background:var(--cabin);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 24px 60px -20px rgba(0,0,0,.6);display:none}
+.cookie-banner.show{display:block}
+.cookie-banner p{font-size:.875rem;color:var(--dim);margin:0 0 12px 0;line-height:1.5}
+.cookie-banner .dbt{display:flex;gap:8px}
+.cookie-banner .dbt button{flex:1}
+@media(max-width:767px){.cookie-banner{bottom:70px}}
+
+/* ── Skip link for accessibility ── */
+.skip-link{position:absolute;top:-48px;left:0;background:var(--cir);color:#fff;padding:8px 16px;z-index:1000;text-decoration:none;border-radius:4px;font-weight:600;transition:top .2s}
+.skip-link:focus{top:8px}
+
+/* ── Focus indicators ── */
+*:focus-visible{outline:2px solid var(--cir);outline-offset:2px}
 @media(max-width:900px){#ws .mn{grid-template-rows:minmax(0,38%) minmax(0,1fr)}}
 @media(max-width:767px){#ws .app{grid-template-rows:auto minmax(0,1fr)}#ws .rl{height:auto;max-height:none;overflow-x:auto;overflow-y:hidden}}
-</style><script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js" defer></script><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,100..900,0..100,0..1;1,9..144,100..900,0..100,0..1&display=swap" rel="stylesheet"></head><body>
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js" defer></script><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,100..900,0..100,0..1;1,9..144,100..900,0..100,0..1&display=swap" rel="stylesheet">
+<!-- Google Analytics 4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){window.dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-XXXXXXXXXX');
+</script>
+</head><body>
+<a class="skip-link" href="#ws">Skip to workspace</a>
 <div id="pg"></div>
 <header class="nv" id="nv"><div class="wr"><div><a class="logo" href="#top"><i>✈</i>InboxPilot</a>
 <nav class="nl" aria-label="Primary"><a href="#app">Product</a><a href="#route">Workflow</a><a href="#trust">Trust</a><a href="#pricing">Pricing</a></nav>
@@ -657,6 +695,33 @@ const dueFmt = v => {
   if (isNaN(d.getTime())) return String(v);
   return d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
 };
+
+// ── Meta tag manager (unique title/description/OG per view) ──
+const PAGE_META = {
+  inbox: { title: "Inbox · InboxPilot", desc: "Your triaged inbox. Urgent, Needs reply, FYI, Newsletter, Low priority lanes." },
+  tasks: { title: "Tasks · InboxPilot", desc: "Tasks extracted from your emails. Accept, dismiss, or edit suggested tasks." },
+  digest: { title: "Digest · InboxPilot", desc: "Today's urgent items and meetings at a glance." },
+  insights: { title: "Insights · InboxPilot", desc: "Email analytics: hours saved, median reply time, draft acceptance rate." },
+  sched: { title: "Scheduling · InboxPilot", desc: "Propose meeting times from email threads. Nothing added to calendar until confirmed." },
+  settings: { title: "Settings · InboxPilot", desc: "Privacy, connected accounts, access level, retention, and voice profile." },
+  train: { title: "Train AI · InboxPilot", desc: "Label messages for triage accuracy measurement." },
+  accuracy: { title: "Accuracy · InboxPilot", desc: "Triage accuracy dashboard: precision, recall, F1, confusion matrix." },
+  onboard: { title: "Connect Email · InboxPilot", desc: "Connect Gmail or Outlook. Choose read-only, read+draft, or read+draft+send." },
+  privacy: { title: "Privacy Policy · InboxPilot", desc: "How InboxPilot collects, uses, and protects your email data." },
+  terms: { title: "Terms of Service · InboxPilot", desc: "Terms governing your use of InboxPilot." },
+  notfound: { title: "Page Not Found · InboxPilot", desc: "The page you're looking for doesn't exist." },
+};
+
+function setPageMeta(viewKey){
+  const m=PAGE_META[viewKey]||PAGE_META.inbox;
+  document.title=m.title;
+  const descEl=document.querySelector('meta[name="description"]');
+  if(descEl)descEl.content=m.desc;
+  const ogTitle=document.querySelector('meta[property="og:title"]');
+  if(ogTitle)ogTitle.content=m.title;
+  const ogDesc=document.querySelector('meta[property="og:description"]');
+  if(ogDesc)ogDesc.content=m.desc;
+}
 
 const mapMsg = m => {
   const cat = +(m.category != null ? m.category : (m.lane != null ? m.lane : 0));
@@ -949,6 +1014,7 @@ async function loadSlots(message) {
 }
 
 function viewLoad(v) {
+  setPageMeta(v);
   if (v === "digest") loadDigest();
   if (v === "insights") loadInsights();
   if (v === "settings") { loadSettings(); loadActivity(); loadAccounts(); }
@@ -1410,12 +1476,93 @@ V.accuracy=function(){
   <h4 class="ttl" style="margin-top:22px">Recent labels</h4><div class="lg">${recent||`<p class="mo">No recent labels.</p>`}</div>`;
 };
 
+// ── Privacy Policy ──
+V.privacy=function(){
+  return `<h2 class="vt">Privacy Policy</h2>
+  <p class="mo" style="margin-top:0">Last updated: December 15, 2026</p>
+  <div class="pnl" style="margin-top:20px">
+    <h3 class="ttl" style="margin-top:0">1. What we collect</h3>
+    <p class="mo">InboxPilot connects to your Gmail or Outlook account to triage, summarize, and draft replies. We store message metadata (sender, subject, date, snippet), triage labels, and draft content you create. We do not store your email password or full message bodies longer than needed for processing.</p>
+  </div>
+  <div class="pnl" style="margin-top:16px">
+    <h3 class="ttl" style="margin-top:0">2. How we use your data</h3>
+    <p class="mo">Your mail data is used to: categorize messages into lanes (Urgent, Needs reply, FYI, Newsletter, Low priority), generate reply drafts in your tone, extract tasks, and show insights about your email habits. Nothing is shared with third parties.</p>
+  </div>
+  <div class="pnl" style="margin-top:16px">
+    <h3 class="ttl" style="margin-top:0">3. AI and training</h3>
+    <p class="mo">We do not train AI models on your mail unless you explicitly opt in via Settings → "Use my data to train models" (off by default). Draft generation uses an AI provider; message text is sent to that provider only to produce drafts and summaries.</p>
+  </div>
+  <div class="pnl" style="margin-top:16px">
+    <h3 class="ttl" style="margin-top:0">4. Data deletion</h3>
+    <p class="mo">You can delete all your data at any time from Settings → Disconnect and delete all. This removes messages, drafts, tasks, and activity logs from our database. OAuth tokens are revoked at Google.</p>
+  </div>
+  <div class="pnl" style="margin-top:16px">
+    <h3 class="ttl" style="margin-top:0">5. Contact</h3>
+    <p class="mo">Questions about privacy? Contact us at <a href="mailto:praveenmanoharan.dev@gmail.com">praveenmanoharan.dev@gmail.com</a>.</p>
+  </div>
+  <div class="sr" style="margin-top:24px"><button class="b2" data-v="settings">← Back to Settings</button></div>`;
+};
+
+// ── Terms of Service ──
+V.terms=function(){
+  return `<h2 class="vt">Terms of Service</h2>
+  <p class="mo" style="margin-top:0">Last updated: December 15, 2026</p>
+  <div class="pnl" style="margin-top:20px">
+    <h3 class="ttl" style="margin-top:0">1. Acceptance of terms</h3>
+    <p class="mo">By creating an account or using InboxPilot, you agree to these terms. If you do not agree, do not use the service.</p>
+  </div>
+  <div class="pnl" style="margin-top:16px">
+    <h3 class="ttl" style="margin-top:0">2. Account responsibility</h3>
+    <p class="mo">You are responsible for your account credentials and all activity under your account. Use a strong password and do not share your credentials.</p>
+  </div>
+  <div class="pnl" style="margin-top:16px">
+    <h3 class="ttl" style="margin-top:0">3. Acceptable use</h3>
+    <p class="mo">You may use InboxPilot only for lawful purposes. You may not use the service to send spam, harass others, or attempt to reverse-engineer our AI models.</p>
+  </div>
+  <div class="pnl" style="margin-top:16px">
+    <h3 class="ttl" style="margin-top:0">4. No warranty</h3>
+    <p class="mo">InboxPilot is provided "as is" without warranties of any kind. We do not guarantee the accuracy of AI-generated drafts or triage labels. Always review drafts before sending.</p>
+  </div>
+  <div class="pnl" style="margin-top:16px">
+    <h3 class="ttl" style="margin-top:0">5. Limitation of liability</h3>
+    <p class="mo">To the fullest extent permitted by law, InboxPilot is not liable for any indirect, incidental, or consequential damages arising from your use of the service.</p>
+  </div>
+  <div class="pnl" style="margin-top:16px">
+    <h3 class="ttl" style="margin-top:0">6. Changes to terms</h3>
+    <p class="mo">We may update these terms at any time. Continued use of the service constitutes acceptance of the revised terms.</p>
+  </div>
+  <div class="pnl" style="margin-top:16px">
+    <h3 class="ttl" style="margin-top:0">7. Contact</h3>
+    <p class="mo">Questions about these terms? Contact us at <a href="mailto:praveenmanoharan.dev@gmail.com">praveenmanoharan.dev@gmail.com</a>.</p>
+  </div>
+  <div class="sr" style="margin-top:24px"><button class="b2" data-v="settings">← Back to Settings</button></div>`;
+};
+
+// ── 404 Not Found ──
+V.inbox=function(){};
+V.notfound=function(){
+  return `<h2 class="vt">Page not found</h2>
+  <p class="mo" style="margin-top:0">The page you're looking for doesn't exist.</p>
+  <div class="pnl" style="margin-top:24px">
+    <div class="num3">
+      <div><b>✈</b><small>Back to inbox</small></div>
+      <div><b>📧</b><small>Draft reply</small></div>
+      <div><b>⚙</b><small>Settings</small></div>
+    </div>
+  </div>
+  <div style="display:flex;gap:12px;margin-top:24px">
+    <button class="b1" data-v="inbox">Go to Inbox</button>
+    <button class="b2" data-v="settings">Settings</button>
+  </div>`;
+};
+
 // Add Train and Accuracy to settings
 const origSettings=V.settings;
 V.settings=function(){
   const base=origSettings();
   const trainSection='<div class="sr"><span>Train the AI</span><button class="b2" data-v="train">Train triage</button></div><div class="sr"><span>Accuracy dashboard</span><button class="b2" data-v="accuracy">View accuracy</button></div>';
-  return base.replace('<div class="sr"><span>Appearance</span>',trainSection+'<div class="sr"><span>Appearance</span>');
+  const legalSection='<div class="sr"><span>Privacy Policy</span><button class="b2" data-v="privacy">View policy</button></div><div class="sr"><span>Terms of Service</span><button class="b2" data-v="terms">View terms</button></div>';
+  return base.replace('<div class="sr"><span>Appearance</span>',trainSection+legalSection+'<div class="sr"><span>Appearance</span>');
 };
 
 const OBT=['Connect','Choose access','Sync','First draft'];let ST={g:0,o:0,gc:0,mc:0,iv:0};
@@ -2068,11 +2215,11 @@ f.innerHTML=`<div class="mqs" aria-hidden="true"><div class="mr r1"><div>${rep(T
 <div class="wr"><div class="fg2"><div class="fb2"><a class="logo" href="#top"><i>✈</i>InboxPilot</a><p class="t">Triage, draft and schedule. Nothing sends until you say so.</p>
 <form class="nl2" novalidate><label for="nle">Get launch updates</label><div class="r"><input id="nle" type="email" placeholder="you@company.com" autocomplete="email"><button class="b1" type="submit"><span>Join the list</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div><p class="m" role="status">Demo only. Nothing is stored or sent.</p></form></div>
 <nav class="fc2" aria-label="Product"><h3>Product</h3>${[['How it works','#route'],['Live demo','#app'],['Pricing','#pricing']].map(a=>`<a class="ro" href="${a[1]}"><span data-t="${a[0]}">${a[0]}</span></a>`).join('')}</nav>
-<nav class="fc2" aria-label="Trust"><h3>Trust</h3>${[['Your control','#trust'],['Security','mailto:security@yourdomain.com'],['Contact','#join']].map(a=>`<a class="ro" href="${a[1]}"><span data-t="${a[0]}">${a[0]}</span></a>`).join('')}</nav>
+<nav class="fc2" aria-label="Trust"><h3>Trust</h3>${[['Your control','#trust'],['Security','mailto:praveenmanoharan.dev@gmail.com'],['Contact','#join']].map(a=>`<a class="ro" href="${a[1]}"><span data-t="${a[0]}">${a[0]}</span></a>`).join('')}</nav>
 <nav class="fc2" aria-label="Start"><h3>Start</h3><a class="ro" href="#app" data-go="onboard"><span data-t="Connect Gmail">Connect Gmail</span></a><a class="ro" href="#app" data-go="onboard"><span data-t="Sign in">Sign in</span></a><a class="ro" href="#join"><span data-t="Talk to us">Talk to us</span></a></nav></div>
 <div class="wm" id="wm2" role="img" aria-label="InboxPilot">${lay('wb')}${lay('wf')}</div>
 <div class="ldg" id="ldg" aria-hidden="true"><svg viewBox="0 0 1000 150"><path id="lp" class="lp g" d="M990 6C760 6 520 70 40 128"/><path id="lt2" class="lp" d="M990 6C760 6 520 70 40 128"/><line class="rwl" x1="20" y1="128" x2="980" y2="128"/>${lights}<circle class="tdr" cx="40" cy="128" r="14"/><g id="lpl"><polygon class="lpl" points="16,0 -11,-9 -5,0 -11,9"/></g></svg></div>
-<div class="bt2"><span>© InboxPilot, concept / pre-MVP</span><span class="by">Designed by <span class="nm" aria-label="Praveen M">${[...'Praveen M'].map((c,i)=>`<i style="--k:${i}">${c===' '?'&nbsp;':c}</i>`).join('')}</span></span><span>Security: <a href="mailto:security@yourdomain.com">security@yourdomain.com</a></span><button class="to2" id="to2"><span aria-hidden="true">✈</span>Back to top</button></div></div>`;
+<div class="bt2"><span>© InboxPilot, concept / pre-MVP</span><span class="by">Designed by <span class="nm" aria-label="Praveen M">${[...'Praveen M'].map((c,i)=>`<i style="--k:${i}">${c===' '?'&nbsp;':c}</i>`).join('')}</span></span><span>Contact: <a href="mailto:praveenmanoharan.dev@gmail.com">praveenmanoharan.dev@gmail.com</a></span><button class="to2" id="to2"><span aria-hidden="true">✈</span>Back to top</button></div></div>`;
 const old=$('footer');old.replaceWith(f);
 /* wordmark: entrance + cursor spotlight (idle path when no pointer) */
 const wm=$('#wm2');let fx=.5,fy=.5,tx=.5,ty=.5,idle=1,it=0;
@@ -2094,5 +2241,24 @@ nl.classList.add('ok');i.disabled=true;$('.b1',nl).disabled=true;m.textContent="
 /* takeoff */
 const to=$('#to2');to.addEventListener('click',()=>{to.classList.add('go');setTimeout(()=>{scrollTo({top:0,behavior:RM()?'auto':'smooth'});setTimeout(()=>to.classList.remove('go'),1400)},RM()?0:350)});
 })();
+
+// ── Sticky mobile CTA ──
+const mobileCta=document.createElement('button');
+mobileCta.className='mobile-cta';
+mobileCta.innerHTML='<a class="b1" href="#app" data-go="onboard">Connect Gmail</a>';
+document.body.appendChild(mobileCta);
+
+// ── Cookie consent banner ──
+const cookieBanner=document.createElement('div');
+cookieBanner.className='cookie-banner';
+cookieBanner.innerHTML=`
+<p>We use cookies to remember your preferences and analyze traffic. <a href="#privacy" style="color:var(--cir);text-decoration:underline">Learn more</a></p>
+<div class="dbt"><button class="b2" id="cookie-accept">Accept</button><button class="b3" id="cookie-decline">Decline</button></div>
+`;
+document.body.appendChild(cookieBanner);
+
+if(!localStorage.getItem('cookie-consent')){cookieBanner.classList.add('show');}
+document.getElementById('cookie-accept').addEventListener('click',()=>{localStorage.setItem('cookie-consent','accepted');cookieBanner.classList.remove('show');});
+document.getElementById('cookie-decline').addEventListener('click',()=>{localStorage.setItem('cookie-consent','declined');cookieBanner.classList.remove('show');});
 </script>
 </body></html>
