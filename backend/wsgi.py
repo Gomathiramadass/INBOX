@@ -12,6 +12,21 @@ with app.app_context():
 
     db.create_all()
 
+    # Auto-run migration for accounts with no shell access (e.g. Render free tier)
+    from sqlalchemy import inspect, text
+    inspector = inspect(db.engine)
+    if "messages" in inspector.get_table_names():
+        columns = {col["name"] for col in inspector.get_columns("messages")}
+        if "direction" not in columns:
+            with db.engine.connect() as conn:
+                conn.execute(
+                    text(
+                        "ALTER TABLE messages ADD COLUMN direction VARCHAR(10) DEFAULT 'received'"
+                    )
+                )
+                conn.commit()
+                print("Added 'direction' column to messages table")
+
 if not app.config.get("TESTING"):
     from app.jobs.digest import build_digests
     from app.jobs.purge import purge_expired
