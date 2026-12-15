@@ -1689,9 +1689,24 @@ function authRequired() {
       er.textContent = e.message || "Could not sign in.";
     }
   });
-  f.addEventListener("click", ev => {
+  f.addEventListener("click", async ev => {
     const s = ev.target.closest("[data-sso]");
-    if (s) { o.remove(); toast("SSO is a real OAuth flow. Pick email/password for the demo.", 0, 3000); }
+    if (!s) return;
+    const provider = s.dataset.sso;
+    o.remove();
+    if (provider === "Google") {
+      try {
+        const d = await api("/auth/oauth/google");
+        if (!d || !d.auth_url) throw new Error("Google did not return a sign-in URL.");
+        location.href = d.auth_url;
+      } catch (err) {
+        toast(err.message || "Could not start Google sign-in.", 0, 3500);
+      }
+      return;
+    }
+    if (provider === "Microsoft") {
+      toast("Microsoft sign-in is not available yet. Use email/password or Connect Gmail.", 0, 3500);
+    }
   });
   f.addEventListener("keydown", ev => {
     if (ev.key === "Escape") o.remove();

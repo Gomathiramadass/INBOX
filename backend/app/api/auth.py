@@ -1,6 +1,7 @@
 """Auth blueprint — register, login, logout, me."""
 from __future__ import annotations
 
+import uuid
 from flask import Blueprint, jsonify, request, make_response, current_app
 from flask_jwt_extended import (
     create_access_token,
@@ -14,6 +15,7 @@ from sqlalchemy import select
 from argon2 import PasswordHasher
 
 from ..services.audit import log_action
+from app.services.oauth import authorization_url
 
 ph = PasswordHasher()
 
@@ -169,3 +171,22 @@ def me():
     # cookie or this response; the header must match for mutating requests.
     payload["csrf_token"] = get_jwt().get("csrf")
     return jsonify(payload), 200
+
+
+@bp.get("/oauth/google")
+def oauth_google():
+    """Initiate Google OAuth for sign-in (no existing session required).
+
+    Stores the state with a ``None`` user_id so the callback knows this is a
+    sign-in flow: the user will be found or created by their Google email.
+    """
+    if not current_app.config.get("GOOGLE_CLIENT_ID"):
+        return _err("not_configured", "Google OAuth is not configured.", 503)
+
+    from .accounts import CONNECT_STATES  # lazy import to avoid circular import
+
+    state = str(uuid.uuid4())
+    CONNECT_STATES[state] = None  # None = sign-in flow, user not yet known
+    auth_url = authorization_url(state)
+    log_action("unknown", "oauth_signin_started", "google")
+    return jsonify({"auth_url": auth_url, "state": state}), 200

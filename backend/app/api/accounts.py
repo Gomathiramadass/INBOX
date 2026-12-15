@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, current_app, jsonify, make_response, redirect, request
 from flask_jwt_extended import create_access_token, get_jwt_identity, jwt_required, set_access_cookies
-from sqlalchemy import delete, func
+from sqlalchemy import delete, func, select
 
 from ..extensions import db
 from ..models import (
@@ -94,8 +94,13 @@ def callback_google():
         return redirect(f"{frontend}?google_error={error}")
     # Identify the user from the OAuth state token (the JWT cookie is often
     # not sent by browsers on the cross-site redirect back from Google).
-    user_id = CONNECT_STATES.pop(state, None) if state else None
-    if not user_id:
+    # A stored value of None means this is a sign-in flow: the user is not
+    # yet known and will be found/created by their Google email.
+    is_signin_flow = False
+    if state and state in CONNECT_STATES:
+        user_id = CONNECT_STATES.pop(state)
+        is_signin_flow = (user_id is None)
+    else:
         log_action("unknown", "oauth_state_mismatch", f"google: state={state}")
         return redirect(f"{frontend}?google_error=state_expired")
     if not code:
@@ -106,7 +111,7 @@ def callback_google():
         profile = gmail_profile(token["access_token"])
     except Exception as exc:  # never leak tokens or secrets
         log_action(
-            user_id,
+            user_id or "unknown",
             "oauth_callback_failed",
             f"google: {type(exc).__name__}: {str(exc)}",
         )
@@ -114,6 +119,29 @@ def callback_google():
         return _err("oauth_failed", f"Could not complete Google sign-in: {str(exc)[:100]}", 400)
 
     email = profile.get("emailAddress") or ""
+
+    # Sign-in flow: find existing user by Google email, or create one.
+    if is_signin_flow and not user_id:
+        user = db.session.execute(
+            select(User).filter_by(email=email)
+        ).scalar_one_or_none()
+        if user is None:
+            user = User(
+                email=email,
+                name=email.split("@")[0],
+                password_hash=ph.hash(str(uuid.uuid4())),  # unusable; OAuth only
+            )
+            db.session.add(user)
+            db.session.flush()
+            db.session.add(Settings(user_id=user.id, access_level="read_draft_send"))
+            log_action(
+                str(user.id), "oauth_signin_user_created", f"google account {email}"
+            )
+        else:
+            log_action(
+                str(user.id), "oauth_signin_user_found", f"google account {email}"
+            )
+        user_id = str(user.id)
 
     account = (
         db.session.query(Account)
