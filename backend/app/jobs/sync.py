@@ -44,7 +44,7 @@ def schedule_sync(app, user_id: str, account_id: str) -> str:
     import uuid
 
     job_id = f"sync:{uuid.uuid4()}"
-    _set(job_id, state="queued", percent=0)
+    _set(job_id, user_id=user_id, state="queued", percent=0)
     if scheduler.running:
         scheduler.add_job(
             sync_account_job,

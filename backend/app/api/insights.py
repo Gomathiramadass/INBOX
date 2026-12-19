@@ -7,6 +7,8 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
+from sqlalchemy import or_
+
 from ..extensions import db
 from ..models import ActivityLog, Draft, Label, Message, Reminder, Settings
 from ..services.triage import CAT_NAMES
@@ -173,6 +175,7 @@ def get_accuracy():
         .join(Message, Label.message_id == Message.id)
         .filter(Label.user_id == user_id)
         .filter(Label.source == "correct")
+        .filter(or_(Label.created_at.is_(None), Label.created_at >= since))
         .all()
     )
 

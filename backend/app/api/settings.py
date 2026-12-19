@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify, make_response, request
-from flask_jwt_extended import jwt_required, get_jwt_identity
+from flask_jwt_extended import jwt_required, get_jwt_identity, unset_jwt_cookies
 from sqlalchemy import delete, select
 
 from ..extensions import db
@@ -14,17 +14,23 @@ from ..models import (
     ActivityLog,
     AiTriageCache,
     CalendarEvent,
+    CorrectedMail,
     Draft,
+    DraftEdit,
     Feedback,
+    Label,
+    LearnedRule,
     Message,
     Outbox,
     PendingSend,
     Reminder,
+    SenderStats,
     Settings,
     SlotProposal,
     Task,
     Thread,
     User,
+    VoiceProfile,
 )
 from ..schemas.settings import (
     DeleteDataRequest,
@@ -231,8 +237,14 @@ def delete_data():
 
     # Children first, then the owning rows. SQLite FKs are not guaranteed to be
     # enforced, so the order is explicit.
+    db.session.execute(delete(Label).where(Label.user_id == user_id))
+    db.session.execute(delete(CorrectedMail).where(CorrectedMail.user_id == user_id))
+    db.session.execute(delete(LearnedRule).where(LearnedRule.user_id == user_id))
+    db.session.execute(delete(SenderStats).where(SenderStats.user_id == user_id))
+    db.session.execute(delete(VoiceProfile).where(VoiceProfile.user_id == user_id))
     db.session.execute(delete(Reminder).where(Reminder.message_id.in_(message_ids)))
     db.session.execute(delete(SlotProposal).where(SlotProposal.message_id.in_(message_ids)))
+    db.session.execute(delete(DraftEdit).where(DraftEdit.draft_id.in_(draft_ids)))
     db.session.execute(delete(PendingSend).where(PendingSend.draft_id.in_(draft_ids)))
     db.session.execute(delete(Outbox).where(Outbox.draft_id.in_(draft_ids)))
     db.session.execute(delete(AiTriageCache).where(AiTriageCache.message_id.in_(message_ids)))
@@ -248,4 +260,7 @@ def delete_data():
     db.session.execute(delete(User).where(User.id == user_id))
     db.session.commit()
 
-    return jsonify({"message": "Everything was removed."}), 200
+    resp = make_response(jsonify({"message": "Everything was removed."}))
+    unset_jwt_cookies(resp)
+    resp.delete_cookie("ip_session", path="/")
+    return resp, 200

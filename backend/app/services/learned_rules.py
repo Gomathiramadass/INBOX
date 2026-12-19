@@ -34,16 +34,24 @@ def record_correction(
 
     email, domain, subject_pattern = _key_parts(from_email, subject)
 
-    # Record the label
-    _db.session.add(
-        Label(
-            user_id=user_id,
-            message_id=message_id,
-            lane=lane,
-            predicted_lane=predicted_lane,
-            source="correct",
+    # Record or update the label (one label row per message_id).
+    existing_label = _db.session.query(Label).filter_by(message_id=message_id).first()
+    if existing_label is not None:
+        existing_label.lane = lane
+        if existing_label.predicted_lane is None and predicted_lane is not None:
+            existing_label.predicted_lane = predicted_lane
+        existing_label.source = "correct"
+        _db.session.add(existing_label)
+    else:
+        _db.session.add(
+            Label(
+                user_id=user_id,
+                message_id=message_id,
+                lane=lane,
+                predicted_lane=predicted_lane,
+                source="correct",
+            )
         )
-    )
 
     # Add to corrected_mail for few-shot
     msg = _db.session.query(_Message).filter_by(id=message_id).first()
@@ -86,10 +94,15 @@ def record_correction(
             )
             _db.session.add(rule)
         else:
-            rule.correction_count = (rule.correction_count or 0) + 1
-            if rule.correction_count >= 2:
-                rule.confirmed = True
+            if rule.lane == lane:
+                rule.correction_count = (rule.correction_count or 0) + 1
+                if rule.correction_count >= 2:
+                    rule.confirmed = True
+            else:
+                # Conflicting correction resets progress toward the new lane.
                 rule.lane = lane
+                rule.correction_count = 1
+                rule.confirmed = False
             _db.session.add(rule)
         _db.session.flush()
         # Only create one rule per correction (email takes priority over domain)

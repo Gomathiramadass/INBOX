@@ -194,7 +194,7 @@ html.xrv .rv:not(.in){opacity:0;transform:translateY(26px)}
 .hot{background:linear-gradient(var(--cabin),var(--cabin)) padding-box,conic-gradient(from var(--ang),var(--saf),var(--cir),var(--jade),var(--saf)) border-box!important;border:1.5px solid transparent!important;animation:spin 6s linear infinite}@keyframes spin{to{--ang:360deg}}
 /* reel */
 .reel{padding:clamp(60px,8vw,110px) 0 0}.rl2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,60px);align-items:center}
-.scr{position:relative;aspect-ratio:16/10;min-height:300px;border:1px solid var(--line);border-radius:18px;background:var(--cabin);overflow:hidden;box-shadow:0 60px 140px -60px #000}
+.scr{position:relative;width:100%;min-width:0;aspect-ratio:16/10;min-height:300px;border:1px solid var(--line);border-radius:18px;background:var(--cabin);overflow:hidden;box-shadow:0 60px 140px -60px #000}
 .scr .bar{height:34px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:0 14px}.scr .bar i{width:9px;height:9px;border-radius:50%;background:var(--ls)}
 .sn{position:absolute;inset:34px 0 0;padding:18px;opacity:0;visibility:hidden;transition:opacity .35s}.sn.on{opacity:1;visibility:visible}
 .rw{display:flex;gap:12px;align-items:center;padding:11px 14px;margin-bottom:8px;border:1px solid var(--line);border-radius:10px;background:var(--raised);--k:clamp(0,calc(var(--p)*5 - var(--i)),1);opacity:var(--k);transform:translateX(calc((1 - var(--k))*36px))}
@@ -210,8 +210,8 @@ html.xrv .rv:not(.in){opacity:0;transform:translateY(26px)}
 .mq{overflow:hidden;padding:46px 0 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
 .mq>div{display:flex;width:max-content;animation:mq 42s linear infinite}.mq:hover>div{animation-play-state:paused}.mq .chip2{margin-right:10px;white-space:nowrap}@keyframes mq{to{transform:translateX(-50%)}}
 /* sign in */
-.lgo{position:fixed;inset:0;z-index:260;display:grid;place-items:center;padding:16px;background:rgba(8,8,24,.62);backdrop-filter:blur(8px);animation:fi .3s}@keyframes fi{from{opacity:0}}
-.lg{width:min(420px,100%);max-height:calc(100% - 20px);overflow:auto;padding:28px;border-radius:20px;animation:pp .5s var(--eo)}@keyframes pp{from{opacity:0;transform:translateY(24px) scale(.96)}}
+.lgo{position:fixed;inset:0;z-index:260;display:grid;place-items:center;padding:16px;background:rgba(8,8,24,.62);backdrop-filter:blur(8px);animation:fi .3s;overflow:auto}@keyframes fi{from{opacity:0}}
+.lg{width:min(420px,calc(100vw - 32px));max-width:100%;box-sizing:border-box;max-height:calc(100% - 20px);overflow:auto;padding:28px;border-radius:20px;animation:pp .5s var(--eo)}@keyframes pp{from{opacity:0;transform:translateY(24px) scale(.96)}}
 .lg h3{font:650 1.7rem/1.1 var(--df);letter-spacing:-.03em}.lg label{display:block;margin-top:14px;font-weight:550;font-size:14px}
 .lg input{display:block;width:100%;min-height:46px;margin-top:6px;padding:0 14px;border-radius:10px;border:1px solid var(--ls);background:var(--hangar)}.lg input:focus{outline:0;border-color:var(--cir);box-shadow:0 0 0 3px color-mix(in oklab,var(--cir) 30%,transparent)}
 .lg .er{color:var(--cor);font-size:13px;min-height:22px;margin-top:8px}.lg .b1,.lg .b2{width:100%;margin-top:8px}.lg.sk{animation:sk .4s}@keyframes sk{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
@@ -418,7 +418,7 @@ body.inws{overflow:hidden;overscroll-behavior:none}
 /* ── Sent mail badge ── */
 .sent-badge{font-size:.7rem;padding:1px 6px;border-radius:4px;background:color-mix(in oklab,var(--jade) 20%,var(--cabin));color:var(--jade);font-weight:600;margin-left:6px}
 @media(max-width:900px){#ws .mn{grid-template-rows:minmax(0,38%) minmax(0,1fr)}}
-@media(max-width:767px){#ws .app{grid-template-rows:auto minmax(0,1fr)}#ws .rl{height:auto;max-height:none;overflow-x:auto;overflow-y:hidden}}
+@media(max-width:767px){#ws .app{grid-template-rows:auto minmax(0,1fr)}#ws .rl{height:auto;max-height:none;overflow-x:auto;overflow-y:hidden}.wt{gap:6px;padding-left:12px;padding-right:12px;min-width:0}.wt .logo{margin-right:0;font-size:15px;min-width:0;white-space:nowrap}.wt .wtt{display:none}.wt .ib{min-width:36px;min-height:36px;width:36px;padding:0;flex:none}.wt .av{width:34px;height:34px;flex:none}.wt>span[style*="flex:1"]{min-width:0}}
 
 /* ── Board view (Kanban) ── */
 .board{display:grid;grid-template-columns:repeat(5,minmax(240px,1fr));gap:10px;padding:10px;overflow-x:auto}
@@ -683,7 +683,7 @@ async function api(path, opts = {}) {
         // 401 during any background refresh is silent. It must never navigate,
         // redraw the page or replace the login UI. ME is cleared only by an
         // explicit 401 from /auth/me while the app is not already logged in.
-        if (!opts.silent && !signedIn() && path !== '/auth/me') {
+        if (!opts.silent && !signedIn() && !/^\/auth\//.test(path)) {
           try { ON_AUTH_REQUIRED(e); } catch (_) {}
         }
       }
@@ -706,6 +706,18 @@ const arr = (v, fallback) => {
     catch (_) { return [v]; }
   }
   return fallback || [];
+};
+const cleanMeta = v => {
+  if (v == null || v === "") return [];
+  if (Array.isArray(v)) return v.map(x => String(x).trim()).filter(Boolean);
+  if (typeof v === "string") {
+    try {
+      const x = JSON.parse(v);
+      if (Array.isArray(x)) return x.map(i => String(i).trim()).filter(Boolean);
+    } catch (_) {}
+    return v.split(",").map(s => s.trim()).filter(Boolean);
+  }
+  return [];
 };
 const asCounts = d => {
   const c = d && (d.lane_counts || d.lanes || d.counts);
@@ -762,7 +774,7 @@ const mapMsg = m => {
     f: m.from_name || m.from || m.from_email || m.sender || "Unknown sender",
     t: m.received_at ? hhmm(m.received_at) : (m.time || "--:--"),
     tam: false,
-    d: m.direction || "received",
+    dir: m.direction || "received",
     s: m.subject || "(no subject)",
     p: m.snippet || m.preview || (m.body_text ? String(m.body_text).slice(0, 96) : ""),
     sum: m.summary || m.thread_summary || "",
@@ -800,6 +812,7 @@ async function loadMail() {
     const counts = asCounts(d);
     if (counts) CN.splice(0, 5, ...counts);
     else CN.splice(0, 5, ...[0, 1, 2, 3, 4].map(i => E.filter(x => x.c === i).length));
+    if (d && typeof d.sent_count === "number") SN = +d.sent_count || 0;
     S.sel = 0;
   } catch (e) {
     if (e.code !== "offline" && e.status !== 401) S.err = e.message || "Could not load your inbox.";
@@ -821,7 +834,26 @@ async function loadBody(e) {
     e.src = d.source || e.src;
     e.reason = d.reason || e.reason;
     e.review = !!d.needs_review;
-    if (d.draft_id) e.draftId = e.draft_id;
+    e.dir = d.direction || e.dir;
+    if (d.draft_id) {
+      e.draftId = d.draft_id;
+      if (!e.d) {
+        api("/drafts/" + d.draft_id, { silent: true }).then(dr => {
+          const draftObj = (dr && dr.draft) || dr || {};
+          if (draftObj && draftObj.body && (draftObj.status === "proposed" || draftObj.status === "edited" || draftObj.status === "sent")) {
+            e.d = {
+              st: draftObj.status === "sent" ? "sent" : "ready",
+              v: 0,
+              txt: draftObj.body,
+              placeholders: cleanMeta(draftObj.placeholders),
+              warnings: cleanMeta(draftObj.warnings),
+              assumptions: cleanMeta(draftObj.assumptions),
+            };
+            if (S.v === "inbox" && E[S.sel] === e) rdr();
+          }
+        }).catch(() => {});
+      }
+    }
   } catch (_) {
     e.body = e.p || "";
   }
@@ -846,6 +878,8 @@ async function refreshMail(showToast) {
       // scroll position or an open draft when the set of mail is unchanged.
       const counts = asCounts(d);
       if (counts) CN.splice(0, 5, ...counts);
+      if (d && typeof d.sent_count === "number") SN = +d.sent_count || 0;
+      const snb = $("#snt"); if (snb) snb.textContent = SN;
       list.forEach((m, i) => {
         if (!E[i]) return;
         if (m.category != null) E[i].c = cl(+m.category, 0, 4);
@@ -877,6 +911,7 @@ async function refreshMail(showToast) {
     });
     const counts = asCounts(d);
     if (counts) CN.splice(0, 5, ...counts);
+    if (d && typeof d.sent_count === "number") SN = +d.sent_count || 0;
     const keep = sel ? E.findIndex(x => x.id === sel) : -1;
     S.sel = keep >= 0 ? keep : 0;
     draw();
@@ -894,19 +929,9 @@ function startPolling() {
   if (startPolling._on) return;
   startPolling._on = true;
   if (!(S.accs || []).length) loadAccounts();
-  // Light list refresh every 15 seconds. This is silent: no modal, no page
+  // Light list refresh every 10 seconds. This is silent: no modal, no page
   // navigation, no full redraw unless a new message is actually present.
   setInterval(() => { refreshMail(false); }, 10000);
-  // Trigger sync immediately when polling starts so a newly sent mail is not
-  // left waiting for the first 30-second scheduler tick.
-  setTimeout(() => {
-    const acct = (S.accs || []).find(a => a.is_google && a.status === 'connected');
-    if (acct && signedIn()) {
-      api('/accounts/' + acct.id + '/sync', { method: 'POST', silent: true }).then(d => {
-        if (d && d.job_id) pollJob(d.job_id).then(() => refreshMail(true));
-      }).catch(() => {});
-    }
-  }, 1000);
   // Nudge Gmail sync every 30 seconds as a fallback for SSE/network delay.
   setInterval(async () => {
     if (!signedIn() || document.hidden) return;
@@ -915,7 +940,7 @@ function startPolling() {
     if (!acct) return;
     try {
       const d = await api("/accounts/" + acct.id + "/sync", { method: "POST", silent: true });
-      if (d && d.job_id) await pollJob(d.job_id);
+      if (d && d.job_id) await pollJob(d.job_id, () => {});
       await refreshMail(true);
     } catch (_) {}
   }, 30000);
@@ -966,7 +991,7 @@ async function pollJob(jobId, onTick) {
   for (let i = 0; i < 60; i++) {
     try {
       const d = await api("/jobs/" + jobId);
-      onTick(d.state, d.percent, d.error);
+      if (onTick) onTick(d.state, d.percent, d.error);
       if (d.state === "completed" || d.state === "failed") return d;
     } catch (_) {}
     await new Promise(r => setTimeout(r, 1000));
@@ -995,16 +1020,21 @@ async function loadActivity() {
 
 async function loadInsights(rng) {
   try {
-    const d = await api("/insights?range=" + (rng || S.rng));
+    const r = rng || S.rng;
+    const d = await api("/insights?range=" + r);
     if (!d) return;
-    const acceptance = d.draft_acceptance != null ? Math.round(+d.draft_acceptance * (d.draft_acceptance <= 1 ? 100 : 1)) + "%" : (INS[S.rng] || [])[2];
-    INS[rng || S.rng] = [
-      d.hours_saved != null ? d.hours_saved : (INS[S.rng] || [])[0],
-      d.median_reply || d.reply_time || (INS[S.rng] || [])[1],
+    const acceptance = d.draft_acceptance != null ? Math.round(+d.draft_acceptance * (d.draft_acceptance <= 1 ? 100 : 1)) + "%" : (INS[r] || [])[2];
+    INS[r] = [
+      d.hours_saved != null ? d.hours_saved : (INS[r] || [])[0],
+      d.median_reply || d.reply_time || (INS[r] || [])[1],
       acceptance,
-      d.series || d.daily || (INS[S.rng] || [])[3],
-      d.note || (INS[S.rng] || [])[4]
+      d.series || d.daily || (INS[r] || [])[3],
+      d.note || (INS[r] || [])[4]
     ];
+    if (r === 7 && d.hours_saved != null) {
+      const sv = $("#sv");
+      if (sv) sv.textContent = d.hours_saved;
+    }
     if (S.v === "insights") { draw(); }
   } catch (_) {}
 }
@@ -1027,11 +1057,14 @@ async function loadDigest() {
 
 async function loadSlots(message) {
   if (!message || !message.id || DEMO) return false;
+  S.schedTarget = message.f || "Contact";
+  S.schedMsgId = message.id;
   try {
     const d = await api("/mail/" + message.id + "/slots", { method: "POST" });
     const list = asList(d);
     SLOT_IDS = list.map(s => s.id).filter(Boolean);
     if (list.length) {
+      S.schedTz = `${list[0].tz || "UTC"} · contact: ${list[0].contact_tz || "UTC-05:00"}`;
       SLOTS = list.slice(0, 3).map(s => [
         s.day || (s.start ? new Date(s.start).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }) : "Proposed"),
         s.time || (s.start ? hhmm(s.start) + "–" + hhmm(s.end) : ""),
@@ -1040,6 +1073,7 @@ async function loadSlots(message) {
       ]);
     }
     S.slot = 0;
+    if (S.v === "sched") draw();
     return true;
   } catch (_) { return false; }
 }
@@ -1053,6 +1087,7 @@ function viewLoad(v) {
   if (v === "onboard") { loadAccounts().then(() => V.onboardP()); }
   if (v === "train") { loadTrainNext(); }
   if (v === "accuracy") { loadAccuracy(); }
+  if (v === "sent") loadSent();
   // Always load accounts so the inbox knows which account is active
   if (v === "inbox") loadAccounts();
 }
@@ -1091,7 +1126,7 @@ function arrive(msg) {
 }
 
 async function bootData() {
-  await Promise.allSettled([loadMail(), loadTasks(), loadSettings(), loadActivity()]);
+  await Promise.allSettled([loadMail(), loadTasks(), loadSettings(), loadActivity(), loadInsights(7)]);
 }
 
 /* Quiet states, drawn with the existing type and spacing. */
@@ -1115,10 +1150,30 @@ function typeOut(e, full) {
 }
 
 function saveDraft(e) {
-  if (DEMO || !e || !e.draftId || !e.d) return;
+  if (!e || !e.d) return;
+  const ph = (String(e.d.txt || "").match(/\[[^\]]+\]/g) || []);
+  e.d.placeholders = [...new Set(ph)];
+  const btn = $('[data-a="send"]');
+  if (btn && S.acc >= 2 && e.d.st !== "sent" && !e.d.stream) {
+    btn.disabled = e.d.placeholders.length > 0;
+    btn.textContent = e.d.placeholders.length ? "Fill [brackets]" : "Send ▸";
+  }
+  if (DEMO || !e.draftId) return;
   clearTimeout(e._st);
   e._st = setTimeout(() => {
-    api("/drafts/" + e.draftId, { method: "PATCH", body: { body: e.d.txt } }).catch(err => toast(err.message));
+    api("/drafts/" + e.draftId, { method: "PATCH", body: { body: e.d.txt } })
+      .then(res => {
+        const dr = (res && res.draft) || res || {};
+        if (dr.placeholders !== undefined) {
+          e.d.placeholders = cleanMeta(dr.placeholders);
+          const b = $('[data-a="send"]');
+          if (b && S.acc >= 2 && e.d.st !== "sent" && !e.d.stream) {
+            b.disabled = e.d.placeholders.length > 0;
+            b.textContent = e.d.placeholders.length ? "Fill [brackets]" : "Send ▸";
+          }
+        }
+      })
+      .catch(err => toast(err.message));
   }, 600);
 }
 
@@ -1162,6 +1217,8 @@ const E=[{c:0,f:'Maya Ortiz',t:'9:41',s:'Q3 contract renewal',p:'Needs signed co
 {c:3,f:'Product Weekly',t:'7:30',s:'Ten launches you missed',p:'This week in product',sum:'Newsletter digest. Nothing to act on.',asks:['None'],dr:["No reply needed.","No reply needed."]},
 {c:4,f:'Office Admin',t:'7:05',s:'Friday lunch poll',p:'Tacos, ramen or salad?',sum:'Optional lunch poll.',asks:['Vote'],dr:["Ramen for me. Thanks, Sam","Ramen. Sam"]}];
 const CN=[3,12,28,41,17];
+/* Sent mail is separate from the five received lanes: own count, own page. */
+let SN=0;const SNT=[];
 let TK=[{t:'Send signed Q3 renewal to Maya',d:'Fri 10 Oct',cf:3,s:0,x:0},{t:'Answer Lena about invoice 4021',d:'Mon 13 Oct',cf:2,s:1,x:0},{t:'Confirm Thursday call with Dev',d:'Done',cf:3,s:0,x:1}];
 const LOG=[{t:'9:41',a:'Drafted reply to Maya',n:'you approved at 9:43'},{t:'9:12',a:'Suggested 3 meeting times',n:'awaiting you'}];
 const S={v:'inbox',f:-1,sel:0,ob:0,acc:1,sync:0,rng:7,lrn:1,trn:0,ret:'24h',rd:0,slot:0,meet:0,off:0,gone:{},accs:[],activeAcct:null,syncing:{}};let SLOTS=[['Thu 9 Oct','10:00–10:30','▓▓░░░░','✓ free'],['Thu 9 Oct','14:30–15:00','░░░▓▓░','✓ free'],['Fri 10 Oct','11:00–11:30','░▓▓░░░','⚠ near another meeting']];
@@ -1171,19 +1228,55 @@ let tu;function toast(m,u,ms=8000){$$('.tst').forEach(x=>x.remove());const t=doc
 function modal(h,after){mclose();const m=document.createElement('div');m.className='mod';m.id='md';m.innerHTML=`<div class="mdl glass" role="dialog" aria-modal="true">${h}</div>`;m.addEventListener('click',e=>{if(e.target===m)mclose()});document.body.appendChild(m);after&&after(m);$('input',m)?.focus()}
 const mclose=()=>$('#md')?.remove();
 /* app render */
-const rail=()=>`<nav class="rl" aria-label="Main"><div class="rlh">✈ <span>InboxPilot</span></div>${CT.map((c,i)=>`<button class="ri ${S.v==='inbox'&&S.f===i?'on':''}" data-lane="${i}" aria-label="${c[1]}"><span style="color:var(${c[2]})">${c[0]}</span><span class="rn">${c[1]}</span><b>${CN[i]}</b></button>`).join('')}<hr>${[['tasks','☐','Tasks',TK.filter(t=>!t.x).length],['digest','☀','Digest',''],['insights','▁▃▅','Insights',''],['sched','◷','Scheduling',''],['board','◱','Board',''],['week','📅','Week',''],['settings','⚙','Settings',''],['onboard','✈','Connect','']].map(a=>`<button class="ri ${S.v===a[0]?'on':''}" data-v="${a[0]}" aria-label="${a[2]}"><span>${a[1]}</span><span class="rn">${a[2]}</span><b>${a[3]}</b></button>`).join('')}<div class="rf"><button class="ri" data-a="pal" style="padding:0"><span class="mo">⌘K</span><span class="rn">Search</span></button><div class="rn" style="margin-top:8px">Saved <b id="sv">3h 20m</b></div></div></nav>`;
+const rail=()=>`<nav class="rl" aria-label="Main"><div class="rlh">✈ <span>InboxPilot</span></div>${CT.map((c,i)=>`<button class="ri ${S.v==='inbox'&&S.f===i?'on':''}" data-lane="${i}" aria-label="${c[1]}"><span style="color:var(${c[2]})">${c[0]}</span><span class="rn">${c[1]}</span><b>${CN[i]}</b></button>`).join('')}<button class="ri ${S.v==='sent'?'on':''}" data-v="sent" aria-label="Sent"><span style="color:var(--jade)">📤</span><span class="rn">Sent</span><b id="snt">${SN}</b></button><hr>${[['tasks','☐','Tasks',TK.filter(t=>!t.x).length],['digest','☀','Digest',''],['insights','▁▃▅','Insights',''],['sched','◷','Scheduling',''],['board','◱','Board',''],['week','📅','Week',''],['settings','⚙','Settings',''],['onboard','✈','Connect','']].map(a=>`<button class="ri ${S.v===a[0]?'on':''}" data-v="${a[0]}" aria-label="${a[2]}"><span>${a[1]}</span><span class="rn">${a[2]}</span><b>${a[3]}</b></button>`).join('')}<div class="rf"><button class="ri" data-a="pal" style="padding:0"><span class="mo">⌘K</span><span class="rn">Search</span></button><div class="rn" style="margin-top:8px">Saved <b id="sv">3h 20m</b></div></div></nav>`;
 const hasLiveGoogle=()=>(S.accs||[]).some(a=>a.is_google&&a.status==='connected');
 const empty=(lane)=>`<div style="padding:30px"><pre class="asc" aria-hidden="true">      ·          ╱▏\n  ·          ╱╱  ▏\n        ·╱╱╱────╯   ·</pre><p><b>${lane===4?'Nothing low priority.':"You're clear."}</b> ${lane===4?'Everything here already has a home.':'Nothing needs a reply.'}</p></div>`;
 const noGmail=()=>`<div style="padding:30px"><p><b>Connect Gmail to load your real inbox.</b></p><p class="mo" style="color:var(--dim);margin-top:6px">This login has no Gmail account yet, so there is no live mail to show. Nothing here is simulated.</p><div style="margin-top:12px"><button class="b1" data-a="gconnect">Connect Gmail</button></div></div>`;
 const L=()=>E.filter((e,i)=>!S.gone[i]&&(S.f<0||e.c===S.f));
-function draw(){const m=S.v;let h;if(m==='inbox'){const l=L(),ld=!!S.loading,er=S.err;if(l.length&&!l.includes(E[S.sel]))S.sel=E.indexOf(l[0]);h=`<div class="mn"><div class="lsw"><div class="lh"><b>${S.f<0?'All mail':CT[S.f][1]}</b><button class="chip2" data-lane="-1" aria-pressed="${S.f<0}">All</button></div>${ld?skel():er?errBox(er):l.length?l.map(e=>{const i=E.indexOf(e);return `<div class="em ${i===S.sel?'on':''}" data-i="${i}" tabindex="0"><button class="tgl" data-rc="${i}" style="color:var(${CT[e.c][2]})" aria-label="${CT[e.c][1]}. Reclassify">${CT[e.c][0]}</button><div class="eb"><b>${e.f}${e.d==="sent"?`<span class="sent-badge">Sent</span>`:""}<span class="mo">${e.t}</span></b><small>${e.s}</small><small>${e.p}</small><span class="src">${e.review?"Check lane":(e.src==="ai"?"AI":e.src==="correct"?"You":"Rule")}</span><span class="rsn"> ${escp(e.reason||"")}</span></div><div class="qa"><button data-q="r" data-i="${i}" aria-label="Draft reply">↩</button><button data-q="h" data-i="${i}" aria-label="Snooze">⏾</button><button data-q="t" data-i="${i}" aria-label="Create task">☐</button></div></div>`}).join(''):(S.f<0&&!hasLiveGoogle()?noGmail():empty(S.f))}</div><div class="rdw" id="rdr"></div></div>`}else h=`<div class="mn one">${V[m]()}</div>`;
-$('#ap').innerHTML=rail()+h;if(m==='inbox')rdr();if(V[m+'P'])V[m+'P']()}
+function draw(){const m=S.v;let h;if(m==='inbox'){const l=L(),ld=!!S.loading,er=S.err;if(l.length&&!l.includes(E[S.sel]))S.sel=E.indexOf(l[0]);h=`<div class="mn"><div class="lsw"><div class="lh"><b>${S.f<0?'All mail':CT[S.f][1]}</b><button class="chip2" data-lane="-1" aria-pressed="${S.f<0}">All</button></div>${ld?skel():er?errBox(er):l.length?l.map(e=>{const i=E.indexOf(e);return `<div class="em ${i===S.sel?'on':''}" data-i="${i}" tabindex="0"><button class="tgl" data-rc="${i}" style="color:var(${CT[e.c][2]})" aria-label="${CT[e.c][1]}. Reclassify">${CT[e.c][0]}</button><div class="eb"><b>${escp(e.f)}${e.dir==="sent"?`<span class="sent-badge">Sent</span>`:""}<span class="mo">${escp(e.t)}</span></b><small>${escp(e.s)}</small><small>${escp(e.p)}</small><span class="src">${e.review?"Check lane":(e.src==="ai"?"AI":e.src==="correct"?"You":"Rule")}</span><span class="rsn"> ${escp(e.reason||"")}</span></div><div class="qa"><button data-q="r" data-i="${i}" aria-label="Draft reply">↩</button><button data-q="h" data-i="${i}" aria-label="Snooze">⏾</button><button data-q="t" data-i="${i}" aria-label="Create task">☐</button></div></div>`}).join(''):(S.f<0&&!hasLiveGoogle()?noGmail():empty(S.f))}</div><div class="rdw" id="rdr"></div></div>`}else if(m==='sent'){h=sentView()}else h=`<div class="mn one">${V[m]()}</div>`;
+$('#ap').innerHTML=rail()+h;if(m==='inbox')rdr();if(m==='sent')rdrSent();if(V[m+'P'])V[m+'P']()}
+const sentEmpty=()=>`<div style="padding:30px"><p><b>No sent mail yet.</b></p><p class="mo" style="color:var(--dim);margin-top:6px">Replies and messages you send from InboxPilot appear here, separate from your received lanes.</p></div>`;
+const sentListHtml=()=>{
+  if(DEMO)return sentEmpty();
+  if(!SNT.length)return S.sentLoading?`<div style="padding:14px"><div class="ldb">${PIL('lg')}<span>Loading sent mail…</span></div></div>`:sentEmpty();
+  return SNT.map((e,i)=>`<div class="em snt ${i===S.sentSel?'on':''}" data-si="${i}" tabindex="0"><div class="eb"><b>${escp(e.f)}<span class="sent-badge">Sent</span><span class="mo">${escp(e.t)}</span></b><small>${escp(e.s)}</small><small>${escp(e.p)}</small></div></div>`).join('');
+};
+function sentView(){return `<div class="mn"><div class="lsw"><div class="lh"><b>Sent mail</b><span class="mo">${SN} sent</span></div>${sentListHtml()}</div><div class="rdw" id="rdr"></div></div>`}
+async function loadSent(){
+  if(DEMO||!signedIn()){if(S.v==='sent')draw();return}
+  S.sentLoading=1;if(S.v==='sent')draw();
+  try{
+    const d=await api('/mail?direction=sent',{silent:true});
+    const list=asList(d);
+    SNT.length=0;list.forEach(m=>SNT.push(mapMsg(m)));
+    if(d&&typeof d.sent_count==='number')SN=+d.sent_count||0;else SN=SNT.length;
+    if(SNT.length&&(S.sentSel==null||S.sentSel>=SNT.length))S.sentSel=0;
+  }catch(e){if(S.v==='sent')toast(e.message||'Could not load sent mail.')}
+  finally{S.sentLoading=0;if(S.v==='sent')draw()}
+}
+async function loadSentBody(e){
+  if(!e||!e.id||e.bodyLoaded)return;
+  try{
+    const d=await api('/mail/'+e.id,{silent:true});
+    e.bodyLoaded=true;e.body=d.body||d.body_text||d.snippet||e.p||"";
+    if(d.subject)e.s=d.subject;
+  }catch(_){e.bodyLoaded=true;e.body=e.p||""}
+  if(S.v==='sent'&&SNT[S.sentSel]===e)rdrSent();
+}
+function rdrSent(){
+  const el=$('#rdr');if(!el)return;
+  const e=SNT[S.sentSel];
+  if(!e){el.innerHTML='';return}
+  if(!e.bodyLoaded)loadSentBody(e);
+  el.innerHTML=`<div><h3>${escp(e.s)}</h3><p class="mo" style="color:var(--dim)">Sent · ${escp(e.t)}</p></div><div class="sm"><h4>Message</h4>${e.bodyLoaded?`<div class="mb open">${escp(e.body||e.p||"(This message has no readable text body.)")}</div>`:`<div class="mb ldr">${PIL()}<span>Loading the full message…</span></div>`}</div>`;
+}
 /* reader + draft */
 let tt=0,dtm=[];const clr=()=>{dtm.forEach(clearTimeout);dtm=[]};
 function rdr(){const e=E[S.sel],el=$('#rdr');if(!el)return;if(!e){el.innerHTML='';return}if(!e.bodyLoaded&&!DEMO)loadBody(e);const d=e.d,ln=['Reading the thread','Writing in your tone','Checking your calendar'];
-el.innerHTML=`<div><h3>${e.s}</h3><p class="mo" style="color:var(--dim)">${e.f} · ${e.t}${e.tam===false?'':' am'}</p></div>${e.sched?`<div class="ban"><span>${e.f.split(' ')[0]} wants to meet Thursday</span><button class="b2" data-a="sug">Suggest times <kbd>S</kbd></button></div>`:''}<div class="sm"><h4>Message</h4>${e.bodyLoaded?`<div class="mb ${e.bodyOpen?'open':''}" id="mb">${escp(e.body||"(This message has no readable text body.)")}</div>${(e.body||"").length>900?`<div class="mbb"><button class="chip2" data-a="bodyMore">${e.bodyOpen?"Show less":"Show full message"}</button></div>`:""}`:`<div class="mb ldr">${PIL()}<span>Loading the full message…</span></div>`}</div><div class="sm"><h4>Summary</h4><p id="smt">${e.shown?e.sum:''}</p><h4>Asks</h4><div class="ak" id="ak">${e.shown?e.asks.map(a=>`<span class="chip2">${a}</span>`).join(''):''}</div></div>
-${d?`<div class="gt" id="gt" data-s="${d.st}">${d.st==='work'?`<div class="dh"><b>Drafting</b>${PIL()}</div><div class="scn"><div id="scl">░░░░░░░░░░░░░░░░░░░░░░░░░░░░</div><span id="scx">${ln[0]}</span></div>`:`<div class="dh"><b>Draft reply · in your tone</b><button class="chip2" data-a="edit">✎ Edit</button></div>${e.low&&d.v===0?`<div class="ain">✦ I'm not sure about ${e.low}. Check this part.</div>`:''}<div class="dx" id="dx">${d.txt.replace(e.low&&d.v===0?e.low:'\u0000',m=>`<mark>${m}</mark>`).replace(/\[([^\]]+)\]/g,'<mark class="ph">[$1]</mark>')}</div><div class="dfo"><div class="mo">Sends to: ${e.f} · Subject: Re: ${e.s}</div><div>◆ Asks covered: ${e.asks.map(a=>a+' ✓').join('  ')}</div>${d.warnings?`<div class="mo" style="color:var(--cor);font-size:12.5px">⚠ ${d.warnings}</div>`:""}${d.assumptions?`<div class="mo" style="color:var(--dim);font-size:12.5px">💡 ${d.assumptions}</div>`:""}<div class="dbt"><button class="b2" data-a="regen">Regenerate ▾</button><button class="b2" data-a="short">Shorter</button><button class="b2" data-a="formal">More formal</button><button class="b1" data-a="send" ${d.st==='sent'||d.stream||d.placeholders?'disabled':''}>${d.st==='sent'?'Sent ✓' : d.placeholders?'Fill [brackets]':'Send ▸'}</button></div></div>`}</div>`:`<div><button class="b1" data-a="draft">Draft reply <kbd style="color:var(--ons)">R</kbd></button> <button class="b2" data-a="task">Create task <kbd>T</kbd></button> <button class="b2" data-a="snz">Snooze <kbd>H</kbd></button> <button class="b2" data-a="arc">Archive <kbd>E</kbd></button></div>`}`;
-if(!e.shown){s=$('#smt');s.textContent=e.sum;e.shown=1;$('#ak').innerHTML=e.asks.map(a=>`<span class="chip2 stamp">${a}</span>`).join('')}if(d)setTimeout(()=>el.scrollTop=el.scrollHeight,100)
+const hasPh=!!(d&&d.placeholders&&d.placeholders.length),hasWarn=!!(d&&d.warnings&&d.warnings.length),hasAsm=!!(d&&d.assumptions&&d.assumptions.length);
+el.innerHTML=`<div><h3>${escp(e.s)}</h3><p class="mo" style="color:var(--dim)">${escp(e.f)} · ${escp(e.t)}${e.tam===false?'':' am'}</p></div>${e.sched?`<div class="ban"><span>${escp(e.f.split(' ')[0])} wants to meet</span><button class="b2" data-a="sug">Suggest times <kbd>S</kbd></button></div>`:''}<div class="sm"><h4>Message</h4>${e.bodyLoaded?`<div class="mb ${e.bodyOpen?'open':''}" id="mb">${escp(e.body||"(This message has no readable text body.)")}</div>${(e.body||"").length>900?`<div class="mbb"><button class="chip2" data-a="bodyMore">${e.bodyOpen?"Show less":"Show full message"}</button></div>`:""}`:`<div class="mb ldr">${PIL()}<span>Loading the full message…</span></div>`}</div><div class="sm"><h4>Summary</h4><p id="smt">${e.shown?escp(e.sum):''}</p><h4>Asks</h4><div class="ak" id="ak">${e.shown?e.asks.map(a=>`<span class="chip2">${escp(a)}</span>`).join(''):''}</div></div>
+${d?`<div class="gt" id="gt" data-s="${d.st}">${d.st==='work'?`<div class="dh"><b>Drafting</b>${PIL()}</div><div class="scn"><div id="scl">░░░░░░░░░░░░░░░░░░░░░░░░░░░░</div><span id="scx">${ln[0]}</span></div>`:`<div class="dh"><b>Draft reply · in your tone</b><button class="chip2" data-a="edit">✎ Edit</button></div>${e.low&&d.v===0?`<div class="ain">✦ I'm not sure about ${escp(e.low)}. Check this part.</div>`:''}<div class="dx" id="dx">${escp(d.txt).replace(e.low&&d.v===0?escp(e.low):'\u0000',m=>`<mark>${m}</mark>`).replace(/\[([^\]]+)\]/g,'<mark class="ph">[$1]</mark>')}</div><div class="dfo"><div class="mo">Sends to: ${escp(e.f)} · Subject: Re: ${escp(e.s)}</div><div>◆ Asks covered: ${e.asks.map(a=>escp(a)+' ✓').join('  ')}</div>${hasWarn?`<div class="mo" style="color:var(--cor);font-size:12.5px">⚠ ${escp(d.warnings.join(', '))}</div>`:""}${hasAsm?`<div class="mo" style="color:var(--dim);font-size:12.5px">💡 ${escp(d.assumptions.join(', '))}</div>`:""}<div class="dbt"><button class="b2" data-a="regen">Regenerate ▾</button><button class="b2" data-a="short">Shorter</button><button class="b2" data-a="formal">More formal</button><button class="b1" data-a="send" ${d.st==='sent'||d.stream||hasPh?'disabled':''}>${d.st==='sent'?'Sent ✓' : hasPh?'Fill [brackets]':'Send ▸'}</button></div></div>`}</div>`:`<div><button class="b1" data-a="draft">Draft reply <kbd style="color:var(--ons)">R</kbd></button> <button class="b2" data-a="task">Create task <kbd>T</kbd></button> <button class="b2" data-a="snz">Snooze <kbd>H</kbd></button> <button class="b2" data-a="arc">Archive <kbd>E</kbd></button></div>`}`;
+if(!e.shown){s=$('#smt');s.textContent=e.sum;e.shown=1;$('#ak').innerHTML=e.asks.map(a=>`<span class="chip2 stamp">${escp(a)}</span>`).join('')}if(d)setTimeout(()=>el.scrollTop=el.scrollHeight,100)
 if(d&&d.st==='work'){let k=0,p=0;const iv=setInterval(()=>{const a=$('#scl'),b=$('#scx');if(!a){clearInterval(iv);return}p=(p+2)%28;a.textContent=[...Array(28)].map((_,i)=>{const x=Math.abs(i-p);return x>2?'░':x>1?'▒':x>0?'▓':'█'}).join('');if(++k%12===0&&b)b.textContent=ln[Math.min(2,k/12|0)]},60)}}
 function demoDraft(e,v=0){clr();const i=E.indexOf(e),full=e.dr[v];e.d={st:'work',v,txt:''};rdr();dtm.push(setTimeout(()=>{if(E[i].d?.st!=='work')return;e.d={st:'ready',v,txt:'',stream:1};rdr();const w=full.split(/(\s+)/);let k=0;(function n(){if(!$('#dx')||E[S.sel]!==e)return;e.d.txt+=w[k++]||'';$('#dx').textContent=e.d.txt;if(k<w.length)dtm.push(setTimeout(n,RM()?0:30));else{e.d.stream=0;rdr()}})()},RM()?0:1900))}
 
@@ -1207,9 +1300,9 @@ async function draft(e,v=0){
       if(st!=='generating'&&st!=='queued'){
         const body=(draft.body||draft.text||'').trim();
         if(!body)throw new Error('The draft service returned an empty reply. Please try again.');
-        e.d.placeholders=arr(draft.placeholders,[]);
-        e.d.warnings=arr(draft.warnings,[]);
-        e.d.assumptions=arr(draft.assumptions,[]);
+        e.d.placeholders=cleanMeta(draft.placeholders);
+        e.d.warnings=cleanMeta(draft.warnings);
+        e.d.assumptions=cleanMeta(draft.assumptions);
         typeOut(e,body);
         return;
       }
@@ -1236,7 +1329,7 @@ function gmailSendConsent(pending){
     location.href=d.auth_url;
   }).catch(err=>{
     try{sessionStorage.removeItem('ip_pending_send')}catch(_){}
-    toast(esc(err.message||'Could not open Google to allow sending.'));
+    toast(escp(err.message||'Could not open Google to allow sending.'));
   });
 }
 async function resumePendingSend(){
@@ -1251,10 +1344,11 @@ async function resumePendingSend(){
   try{
     if(p.kind==='new'){
       await api('/messages/send',{method:'POST',body:{to:p.to,subject:p.subject,body:p.body}});
-      toast(`Sent to ${esc(p.to)}.`);
+      toast(`Sent to ${escp(p.to)}.`);
     }else if(p.kind==='draft'&&p.draftId){
       await api('/drafts/'+p.draftId+'/send',{method:'POST'});
       toast('Sending your reply in 8 seconds…',0,4000);
+      loadSent();
       setTimeout(()=>refreshMail(true),9000);
     }
     try{sessionStorage.removeItem('ip_pending_send')}catch(_){}
@@ -1303,6 +1397,7 @@ async function send(e){
   const tok=r&&r.undo_token;
   touch($('#gt'),()=>{
     e.d.st='sent';rdr();act('Sent reply to '+e.f.split(' ')[0]);scr($('#sv'),'3h 25m');
+    loadSent();
     toast(`Sent to ${e.f.split(' ')[0]}. Undo (8s)`,()=>undoSend(e,tok),ms);
   });
 }
@@ -1338,14 +1433,20 @@ async function gone(i){
 }
 
 async function snz(){
-  const e=E[S.sel];
+  const idx=S.sel,e=E[idx];
   if(!e)return;
   if(DEMO||!e.id)return demoSnz();
   const until=new Date(Date.now()+3*86400000);
   try{
-    await api('/mail/'+e.id+'/snooze',{method:'POST',body:{until:until.toISOString()}});
-    S.gone[S.sel]=1;draw();
-    toast('Snoozed until Monday. Undo',()=>{delete S.gone[S.sel];draw();toast('Snooze removed.')});
+    const r=await api('/mail/'+e.id+'/snooze',{method:'POST',body:{until:until.toISOString()}});
+    const tok=r&&r.undo_token;
+    S.gone[idx]=1;draw();
+    toast('Snoozed until Monday. Undo',async()=>{
+      try{
+        if(tok)await api('/mail/undo',{method:'POST',body:{undo_token:tok}});
+        delete S.gone[idx];draw();toast('Snooze removed.');
+      }catch(err){toast(err.message||'Could not undo the snooze.')}
+    });
   }catch(err){toast(err.message||'Could not snooze.')}
 }
 
@@ -1393,17 +1494,17 @@ const _rdr0=rdr;
 rdr=function(){_rdr0();lockSend()};
 /* views */
 const V={};
-V.tasks=()=>`<h2 class="vt">Tasks from email</h2><p class="mo" style="color:var(--dim)">${TK.filter(t=>!t.x).length} open</p><div>${TK.map((t,i)=>`<div class="tk ${t.x?'done':''} ${t.s?'sg':''}"><button class="ck" data-tk="${i}" role="checkbox" aria-checked="${!!t.x}" aria-label="Complete task">${t.x?'✓':''}</button><div style="flex:1"><div class="tt">${t.t}</div><small class="mo" style="color:var(--dim)">${t.d} · confidence <span aria-label="${t.cf} of 3">${'●'.repeat(t.cf)}${'○'.repeat(3-t.cf)}</span>${t.s?' · suggested, not added yet':''}</small>${t.s&&!t.x?`<div style="margin-top:8px;display:flex;gap:6px"><button class="b2" data-ts="a${i}">Accept <kbd>A</kbd></button><button class="b2" data-ts="e${i}">Edit <kbd>E</kbd></button><button class="b2" data-ts="x${i}">Dismiss <kbd>X</kbd></button></div>`:''}</div></div>`).join('')||'<p>No open tasks. New ones appear when an email asks for something.</p>'}</div>`;
+V.tasks=()=>`<h2 class="vt">Tasks from email</h2><p class="mo" style="color:var(--dim)">${TK.filter(t=>!t.x).length} open</p><div style="display:flex;gap:8px;max-width:560px;margin:14px 0"><input id="ntask" placeholder="Add a task…" aria-label="New task title" maxlength="500"><button class="b1" data-a="addtask">Add</button></div><div>${TK.map((t,i)=>`<div class="tk ${t.x?'done':''} ${t.s?'sg':''}"><button class="ck" data-tk="${i}" role="checkbox" aria-checked="${!!t.x}" aria-label="Complete task">${t.x?'✓':''}</button><div style="flex:1"><div class="tt">${escp(t.t)}</div><small class="mo" style="color:var(--dim)">${escp(t.d)} · confidence <span aria-label="${t.cf} of 3">${'●'.repeat(t.cf)}${'○'.repeat(3-t.cf)}</span>${t.s?' · suggested, not added yet':''}</small>${!t.x?`<div style="margin-top:8px;display:flex;gap:6px">${t.s?`<button class="b2" data-ts="a${i}">Accept <kbd>A</kbd></button>`:''}<button class="b2" data-ts="e${i}">Edit <kbd>E</kbd></button><button class="b2" data-ts="x${i}">Dismiss <kbd>X</kbd></button></div>`:''}</div></div>`).join('')||'<p>No open tasks. New ones appear when an email asks for something.</p>'}</div>`;
 V.digest=()=>{
   const d=DIG||{urgent:['Maya\'s contract needs a signature by Fri','2 replies waiting more than 3 days','Thursday 10:00 call with Dev (proposed)'],meetings:['10:00  Product sync','14:30  Candidate call']};
   const urg=d.urgent||[];
   const mtg=d.meetings||[];
-  return `<div style="max-width:640px"><h2 class="vt">Good morning, ${window.currentUser().name.split(' ')[0]}.</h2><p class="lead" style="margin-top:0">${urg.length} things need you today.</p><ul class="dg" style="margin:20px 0">${urg.map((x,i)=>`<li style="--i:${i}"><span style="color:var(--t0)">▲</span> ${escp(x)}</li>`).join('')}</ul><h4 class="ttl">Today's meetings</h4><ul class="dg mo" style="line-height:2">${mtg.map((x,i)=>`<li style="--i:${i+3}">${escp(x)}</li>`).join('')}</ul><button class="b1" data-a="urg" style="margin-top:20px">Start with the urgent one ▸</button></div>`;
+  return `<div style="max-width:640px"><h2 class="vt">Good morning, ${escp(window.currentUser().name.split(' ')[0])}.</h2><p class="lead" style="margin-top:0">${urg.length} things need you today.</p><ul class="dg" style="margin:20px 0">${urg.map((x,i)=>`<li style="--i:${i}"><span style="color:var(--t0)">▲</span> ${escp(x)}</li>`).join('')}</ul><h4 class="ttl">Today's meetings</h4><ul class="dg mo" style="line-height:2">${mtg.map((x,i)=>`<li style="--i:${i+3}">${escp(x)}</li>`).join('')}</ul><button class="b1" data-a="urg" style="margin-top:20px">Start with the urgent one ▸</button></div>`;
 };
 const INS={7:['3h 20m','2h 10m','82%',[3,5,4,7,6,8,5],'Reply time dropped from 6h to 2h 10m this week.'],30:['14h 05m','2h 10m','76%',[4,6,5,7,8,6,9],'Reply time dropped from 6h to 2h 10m this month.']};
-V.insights=()=>{const d=INS[S.rng];return `<h2 class="vt">Insights</h2><div class="tg2" style="margin-top:6px">${[7,30].map(n=>`<button class="chip2" data-rg="${n}" aria-pressed="${S.rng===n}">${n} days</button>`).join('')}</div><div class="num3"><div><b id="i0">${d[0]}</b><small>Hours saved</small></div><div><b id="i1">${d[1]}</b><small>Median reply time</small></div><div><b id="i2">${d[2]}</b><small>Drafts accepted without edits</small></div></div><p>${d[4]}</p><svg viewBox="0 0 350 130" role="img" aria-label="Weekly email volume" style="width:100%;max-width:560px;margin-top:14px">${d[3].map((v,i)=>`<rect x="${i*50+8}" y="${110-v*12}" width="34" height="${v*12}" rx="3" fill="var(--cir)" opacity=".85"><animate attributeName="height" from="0" to="${v*12}" dur=".7s" fill="freeze"/><animate attributeName="y" from="110" to="${110-v*12}" dur=".7s" fill="freeze"/></rect>`).join('')}<text x="8" y="127" fill="var(--faint)" font-family="Martian Mono" font-size="10">▁▂▃▄▅▆▇█  Mon → Sun</text></svg>`};
+V.insights=()=>{const d=INS[S.rng];const srs=Array.isArray(d[3])&&d[3].length?d[3]:[0];const mx=Math.max(...srs,1);const step=340/srs.length;const bw=Math.max(4,Math.min(34,step*0.68));return `<h2 class="vt">Insights</h2><div class="tg2" style="margin-top:6px">${[7,30].map(n=>`<button class="chip2" data-rg="${n}" aria-pressed="${S.rng===n}">${n} days</button>`).join('')}</div><div class="num3"><div><b id="i0">${escp(d[0])}</b><small>Hours saved</small></div><div><b id="i1">${escp(d[1])}</b><small>Median reply time</small></div><div><b id="i2">${escp(d[2])}</b><small>Drafts accepted without edits</small></div></div><p>${escp(d[4])}</p><svg viewBox="0 0 350 130" role="img" aria-label="Email volume chart" style="width:100%;max-width:560px;margin-top:14px">${srs.map((v,i)=>{const h=Math.max(2,Math.round((v/mx)*98));return `<rect x="${(i*step+5).toFixed(1)}" y="${110-h}" width="${bw.toFixed(1)}" height="${h}" rx="3" fill="var(--cir)" opacity=".85"><animate attributeName="height" from="0" to="${h}" dur=".7s" fill="freeze"/><animate attributeName="y" from="110" to="${110-h}" dur=".7s" fill="freeze"/></rect>`}).join('')}<text x="8" y="127" fill="var(--faint)" font-family="Martian Mono" font-size="10">▁▂▃▄▅▆▇█  Last ${S.rng} days</text></svg>`};
 V.insightsP=()=>{const d=INS[S.rng];['i0','i1','i2'].forEach((x,i)=>scr($('#'+x),d[i],500))};
-V.sched=()=>`<h2 class="vt">Dev asked to meet Thursday</h2><p class="mo" style="color:var(--dim)">Proposed times · your time zone: IST, Dev's: CET</p><div class="rg" style="max-width:640px">${SLOTS.map((s,i)=>`<button class="sl2" data-sl="${i}" aria-pressed="${S.slot===i}"><span><b>${s[0]}</b> <span class="mo">${s[1]}</span></span><span class="mo">┃${s[2]}┃ ${s[3]}</span></button>`).join('')}</div><p style="color:var(--dim)">Attendees: Dev Patel. Nothing is added to the calendar until Dev accepts or you approve.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="b2" data-a="meet" aria-pressed="${S.meet}">${S.meet?'✓ Meet link added':'Add Meet link'}</button><button class="b2" data-a="chg">Change times</button><button class="b1" data-a="opts" style="margin-left:auto">Send options ▸</button></div>`;
+V.sched=()=>{const who=S.schedTarget||(E[S.sel]&&E[S.sel].f)||'Dev Patel';const first=who.split(' ')[0];const tz=S.schedTz||'your time zone: UTC · contact: UTC-05:00';return `<h2 class="vt">Meeting times for ${escp(first)}</h2><p class="mo" style="color:var(--dim)">Proposed times · ${escp(tz)}</p><div class="rg" style="max-width:640px">${SLOTS.map((s,i)=>`<button class="sl2" data-sl="${i}" aria-pressed="${S.slot===i}"><span><b>${escp(s[0])}</b> <span class="mo">${escp(s[1])}</span></span><span class="mo">┃${escp(s[2])}┃ ${escp(s[3])}</span></button>`).join('')}</div><p style="color:var(--dim)">Attendees: ${escp(who)}. Nothing is added to the calendar until you confirm or send options.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="b2" data-a="meet" aria-pressed="${S.meet}">${S.meet?'✓ Meet link added':'Add Meet link'}</button><button class="b2" data-a="chg">Change times</button><button class="b2" data-a="confirmSlot">Confirm selected slot</button><button class="b1" data-a="opts" style="margin-left:auto">Send options ▸</button></div>`};
 /* ── Board view (Kanban) ── */
 /* ── Week view (Calendar) ── */
 const sw=(k,l)=>`<span class="sr"><span>${l}</span><button class="sw" role="switch" aria-checked="${!!S[k]}" data-sw="${k}"><span>${S[k]?'On':'Off'}</span><i></i></button></span>`;
@@ -1441,7 +1542,7 @@ V.settings=()=>{
       </div>
     </div>`;
   };
-  return `<h2 class="vt">Privacy and control</h2><div class="sr"><span>Your name (used in drafts)</span><span style="display:flex;gap:8px;align-items:center"><input id="uname" value="${escp(window.currentUser().name)}" maxlength="80" aria-label="Your name" style="width:auto;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"><button class="b2" data-a="savename">Save</button></span></div><div class="sr"><span>Voice profile (knowledge)</span><button class="b2" data-a="edprof">Edit profile</button></div><div id="prof" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--hangar)"><div class="sr"><span>Role</span><input id="pf_role" maxlength="100" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"></div><div class="sr"><span>Signature</span><input id="pf_sig" maxlength="200" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"></div><div class="sr"><span>Tone</span><select id="pf_tone" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px">${["friendly","neutral","formal"].map(t=>`<option value="${t}">${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></div><div class="sr"><span>VIP senders (comma-separated)</span><input id="pf_vip" maxlength="200" placeholder="client@acme.com, @university.edu" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"></div><div class="sr"><span>Never urgent (comma-separated)</span><input id="pf_nu" maxlength="200" placeholder="@promo-brand.com" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"></div><div class="dbt" style="margin-top:10px"><button class="b2" data-a="saveprof">Save profile</button><button class="b2" data-a="cancelprof">Cancel</button></div></div><div class="sr"><span>Access level</span><button class="b2" data-v="onboard">Change · ${['Read only','Read and draft','Read, draft, send'][S.acc]}</button></div><div class="sr"><span>Retention</span><select id="ret" aria-label="Retention" style="width:auto;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px">${[['24h','Delete bodies after 24h'],['7d','Delete bodies after 7 days'],['sum','Keep summaries only']].map(o=>`<option value="${o[0]}" ${S.ret===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></div>${sw('lrn','Learn from my sent mail')}${sw('trn','Use my data to train models (always off by default)')}${sw('off','Reduce motion')}<div class="sr"><span>Appearance</span><span style="display:flex;gap:6px">${['dark','light'].map(t=>`<button class="chip2" data-th="${t}" aria-pressed="${(R.dataset.theme||'dark')===t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</span></div>
+  return `<h2 class="vt">Privacy and control</h2><div class="sr"><span>Your name (used in drafts)</span><span style="display:flex;gap:8px;align-items:center"><input id="uname" value="${escp(window.currentUser().name)}" maxlength="80" aria-label="Your name" style="width:auto;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"><button class="b2" data-a="savename">Save</button></span></div><div class="sr"><span>Voice profile (knowledge)</span><button class="b2" data-a="edprof">Edit profile</button></div><div id="prof" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--hangar)"><div class="sr"><span>Role</span><input id="pf_role" maxlength="100" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"></div><div class="sr"><span>Signature</span><input id="pf_sig" maxlength="200" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"></div><div class="sr"><span>Tone</span><select id="pf_tone" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px">${["friendly","neutral","formal"].map(t=>`<option value="${t}">${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></div><div class="sr"><span>VIP senders (comma-separated)</span><input id="pf_vip" maxlength="200" placeholder="client@acme.com, @university.edu" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"></div><div class="sr"><span>Never urgent (comma-separated)</span><input id="pf_nu" maxlength="200" placeholder="@promo-brand.com" style="width:auto;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px;color:var(--tx)"></div><div class="dbt" style="margin-top:10px"><button class="b2" data-a="saveprof">Save profile</button><button class="b2" data-a="cancelprof">Cancel</button></div></div><div class="sr"><span>Access level</span><button class="b2" data-v="onboard">Change · ${['Read only','Read and draft','Read, draft, send'][S.acc]}</button></div><div class="sr"><span>Retention</span><select id="ret" aria-label="Retention" style="width:auto;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--hangar);padding:0 10px">${[['24h','Delete bodies after 24h'],['7d','Delete bodies after 7 days'],['30d','Delete bodies after 30 days'],['sum','Keep summaries only']].map(o=>`<option value="${o[0]}" ${S.ret===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></div>${sw('lrn','Learn from my sent mail')}${sw('trn','Use my data to train models (always off by default)')}${sw('off','Reduce motion')}<div class="sr"><span>Appearance</span><span style="display:flex;gap:6px">${['dark','light'].map(t=>`<button class="chip2" data-th="${t}" aria-pressed="${(R.dataset.theme||'dark')===t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</span></div>
   <h4 class="ttl" style="margin-top:26px">Connected accounts</h4>
   <div style="margin:12px 0">${S.accs.map(acctCard).join('')||'<p class="mo">No accounts connected.</p>'}</div>
   <div class="sr" style="margin-top:8px"><button class="b1" data-a="gconnect">Connect Gmail</button><span class="mo" style="font-size:12.5px;margin-left:10px">Adds a Google account with read and send permission. InboxPilot still asks before every send.</span></div>
@@ -1582,6 +1683,7 @@ V.terms=function(){
 
 // ── 404 Not Found ──
 V.inbox=function(){};
+V.sent=function(){};
 V.notfound=function(){
   return `<h2 class="vt">Page not found</h2>
   <p class="mo" style="margin-top:0">The page you're looking for doesn't exist.</p>
@@ -1615,7 +1717,7 @@ if(S.ob===2)b=`<h2 class="vt">Syncing recent mail</h2><div class="mo" id="sy" st
 if(S.ob===3)b=`<h2 class="vt">Approve your first draft</h2><div class="gt" id="og" data-s="ready" style="max-width:560px"><div class="dh"><b>Draft reply · in your tone</b></div><div class="dx" style="min-height:100px">Hi Maya,\n\nThanks for the nudge. I'll send the signed copy by Thursday.\n\nBest,\n${escp(window.currentUser().name)}</div><div class="dfo"><div class="mo">Sends to: Maya Ortiz</div><div class="dbt"><button class="b1" data-ob="fin">Send ▸</button></div></div></div>`;
 return `<p class="mo" style="color:var(--cir)">${p}  Step ${S.ob+1} of 4: ${OBT[S.ob]}</p>${b}<div style="display:flex;gap:8px;margin-top:26px">${S.ob>0?'<button class="b2" data-ob="back">Back</button>':''}${S.ob<3?`<button class="${S.ob===3?'b2':'b2'}" data-ob="next" ${S.ob===2&&S.sync<100?'disabled':''}>Continue</button>`:''}</div>`};
 V.onboardP=()=>{
-  if(!ST.iv){ST.iv=setInterval(()=>{V.onboardP_tick();},200);}
+  if(!ST.iv){ST.iv=setInterval(()=>{V.onboardP_tick();},800);}
   V.onboardP_tick();
 };
 V.onboardP_tick=()=>{
@@ -1686,9 +1788,10 @@ const keys=()=>modal(`<h3 style="font:600 1.4rem var(--df);margin-bottom:10px">K
 const th=t=>{const n=t||((R.dataset.theme||'dark')==='dark'?'light':'dark');R.dataset.theme=n;S.v==='settings'&&draw()};
 /* events */
 document.addEventListener('click',e=>{const t=e.target,q=s=>t.closest(s);let x;
-if(x=q('[data-go]')){e.preventDefault();if(!signedIn()){try{authRequired()}catch(e){toast("Could not open the sign-in window. Please refresh the page and try again.",0,4000)}return}if(x.dataset.go==='onboard'&&window.openWorkspace){window.openWorkspace();return}S.v=x.dataset.go;S.ob=0;draw()}
-if(x=q('[data-lane]')){S.v='inbox';S.f=+x.dataset.lane;draw()}else if(x=q('[data-v]')){S.v=x.dataset.v;if(S.v==='onboard')S.ob=0;draw();viewLoad(S.v)}
+if(x=q('[data-go]')){e.preventDefault();if(!signedIn()){try{authRequired()}catch(e){toast("Could not open the sign-in window. Please refresh the page and try again.",0,4000)}return}if(x.dataset.go==='onboard'){const wantConnect=/connect/i.test(x.textContent||'');if(wantConnect){if(typeof window.mount==='function')window.mount('onboard');return}if(window.openWorkspace){window.openWorkspace();return}}S.v=x.dataset.go;S.ob=0;draw()}
+if(x=q('[data-lane]')){S.v='inbox';S.f=+x.dataset.lane;draw()}else if(x=q('[data-v]')){S.v=x.dataset.v;if(S.v==='onboard'){S.ob=0;S.syncStarted=0;S.syncJob=null;S.sync=0;}draw();viewLoad(S.v)}
 else if(x=q('[data-rc]')){e.stopPropagation();const i=+x.dataset.rc;reclass(i,(E[i].c+1)%5)}
+else if(x=q('[data-si]')){e.stopPropagation();S.sentSel=+x.dataset.si;draw()}
 else if(x=q('[data-q]')){e.stopPropagation();const i=+x.dataset.i,k=x.dataset.q;S.sel=i;if(k==='r'){draw();draft(E[i])}if(k==='h'){snz()}if(k==='t')mkTask(E[i])}
 else if(x=q('.em')){S.sel=+x.dataset.i;draw()}
 if(x=q('[data-u]')){tu&&tu();$('.tst')?.remove()}
@@ -1710,38 +1813,40 @@ draw()}
 
 if(x=q('[data-w]')){e.preventDefault();if(x.dataset.w==='out'){logoutFlow();return}if(x.dataset.w==='home'){S.v='inbox';S.f=-1;draw()}}
 if(x=q('[data-a]')){const a=x.dataset.a,e0=E[S.sel];
-if(a==='pal')pal();if(a==='theme')th();if(a==='sug'){S.v='sched';draw()}if(a==='urg'){S.v='inbox';S.f=0;S.sel=0;draw()}
+if(a==='pal')pal();if(a==='theme')th();if(a==='sug'){S.v='sched';draw();loadSlots(e0)}if(a==='urg'){S.v='inbox';S.f=0;S.sel=0;draw()}
 if(a==='draft')draft(e0);if(a==='task')mkTask(e0);if(a==='snz')snz();if(a==='arc')gone(S.sel);
 if(a==='regen'){draft(e0,(e0.d.v+1)%3)}if(a==='short'){draft(e0,1)}if(a==='formal'){draft(e0,2)}
-if(a==='edit'){const d=$('#dx');d.contentEditable=true;d.focus();d.oninput=()=>{e0.d.txt=d.textContent;saveDraft(e0)};toast('Editing. Changes save as you type.',0,2200)}
+if(a==='edit'){const d=$('#dx');d.contentEditable=true;d.focus();d.oninput=()=>{e0.d.txt=d.innerText;saveDraft(e0)};toast('Editing. Changes save as you type.',0,2200)}
 if(a==='send')send(e0);
+if(a==='addtask'){const inp=$('#ntask'),title=(inp&&inp.value||'').trim();if(!title){toast('Enter a task title.');inp&&inp.focus();return}if(DEMO){TK.unshift({t:title,d:'No date',cf:2,s:0,x:0});draw();toast('Task added.');return}api('/tasks',{method:'POST',body:{title}}).then(t=>{const raw=(t&&t.task)||t||{};TK.unshift(raw.id?mapTask(raw):{t:title,d:'No date',cf:2,s:0,x:0});draw();toast('Task added.')}).catch(err=>toast(err.message||'Could not add task.'))}
 if(a==='trainLane')saveLane(+x.dataset.l);
 if(a==='bodyMore'){const e1=E[S.sel];if(e1){e1.bodyOpen=!e1.bodyOpen;rdr()}return}
 if(a==='trainNext')loadTrainNext(true);
 if(a==='trainSkip')skipTrain();
-if(a==='meet'){S.meet=!S.meet;draw()}if(a==='chg'){SLOTS=SLOTS.map(s=>[s[0],s[1].replace(/^(\d\d)/,m=>String(+m+1).padStart(2,'0')).replace(/–(\d\d)/,(m,h)=>'–'+String(+h+1).padStart(2,'0')),s[2],s[3]]);draw()}
-if(a==='opts'){const id=SLOT_IDS[S.slot];if(!DEMO&&id){act('Sent meeting options');api('/slots/'+id+'/send-options',{method:'POST'}).then(()=>toast('Options sent to Dev. Nothing is added until Dev accepts.',0,4000)).catch(e=>toast(e.message))}else{act('Sent meeting options to Dev');toast('Options sent to Dev. Nothing is added until Dev accepts.',0,4000)}}
+if(a==='meet'){S.meet=!S.meet;draw()}if(a==='chg'){if(!DEMO&&e0&&e0.id){loadSlots(e0)}else{SLOTS=SLOTS.map(s=>[s[0],s[1].replace(/^(\d\d)/,m=>String(+m+1).padStart(2,'0')).replace(/–(\d\d)/,(m,h)=>'–'+String(+h+1).padStart(2,'0')),s[2],s[3]]);draw()}}
+if(a==='confirmSlot'){const id=SLOT_IDS[S.slot];const who=(S.schedTarget||(e0&&e0.f)||'Contact').split(' ')[0];if(!DEMO&&id){api('/slots/'+id+'/confirm',{method:'POST'}).then(()=>{act('Confirmed meeting slot');loadDigest();toast('Meeting confirmed on your calendar with '+escp(who)+'.',0,4000)}).catch(err=>toast(err.message||'Could not confirm slot.'))}else{act('Confirmed meeting slot');toast('Meeting confirmed on your calendar with '+escp(who)+'.',0,4000)}}
+if(a==='opts'){const id=SLOT_IDS[S.slot];const who=(S.schedTarget||(e0&&e0.f)||'Dev').split(' ')[0];if(!DEMO&&id){act('Sent meeting options');api('/slots/'+id+'/send-options',{method:'POST'}).then(()=>toast('Options sent to '+escp(who)+'. Nothing is added until they accept.',0,4000)).catch(e=>toast(e.message))}else{act('Sent meeting options to '+who);toast('Options sent to '+escp(who)+'. Nothing is added until they accept.',0,4000)}}
 if(a==='gconnect'){api('/accounts/connect/google').then(d=>{location.href=d.auth_url}).catch(e=>toast(e.message||'Could not start Google connection.'))}
-if(a==='gactivate'){const id=x.dataset.id;api('/accounts/'+id+'/activate',{method:'POST'}).then(()=>{S.activeAcct=id;act('Account switched');loadMail();draw();toast('Account switched.',0,2500)}).catch(e=>toast(e.message||'Could not switch account.'))}
-if(a==='gsync'){const id=x.dataset.id;S.syncing[id]={state:'running',percent:0};draw();api('/accounts/'+id+'/sync',{method:'POST'}).then(d=>{const jid=d.job_id;const t=setInterval(()=>{api('/jobs/'+jid).then(r=>{S.syncing[id]={state:r.state,percent:r.percent};draw();if(r.state==='completed'){clearInterval(t);loadAccounts();loadMail();toast('Sync done.',0,2500)}if(r.state==='failed'){clearInterval(t);toast(r.error||'Sync failed.',0,3500)}S.syncing[id]={state:'idle',percent:0};draw()}).catch(e=>{clearInterval(t);S.syncing[id]={state:'idle',percent:0};draw();toast(e.message||'Sync failed.',0,3500)})},1000)}).catch(e=>{S.syncing[id]={state:'idle',percent:0};draw();toast(e.message||'Sync failed.',0,3500)})}
+if(a==='gactivate'){const id=x.dataset.id;api('/accounts/'+id+'/activate',{method:'POST'}).then(()=>{S.activeAcct=id;DIG=null;S.accData=null;act('Account switched');bootData();draw();toast('Account switched.',0,2500)}).catch(e=>toast(e.message||'Could not switch account.'))}
+if(a==='gsync'){const id=x.dataset.id;S.syncing[id]={state:'running',percent:0};draw();api('/accounts/'+id+'/sync',{method:'POST'}).then(d=>{const jid=d.job_id;const t=setInterval(()=>{api('/jobs/'+jid).then(r=>{if(r.state==='completed'){clearInterval(t);S.syncing[id]={state:'idle',percent:0};loadAccounts();loadMail();draw();toast('Sync done.',0,2500)}else if(r.state==='failed'){clearInterval(t);S.syncing[id]={state:'idle',percent:0};draw();toast(r.error||'Sync failed.',0,3500)}else{S.syncing[id]={state:r.state,percent:r.percent};draw()}}).catch(e=>{clearInterval(t);S.syncing[id]={state:'idle',percent:0};draw();toast(e.message||'Sync failed.',0,3500)})},1000)}).catch(e=>{S.syncing[id]={state:'idle',percent:0};draw();toast(e.message||'Sync failed.',0,3500)})}
 if(a==='gdisconnect'){const id=x.dataset.id;if(!confirm('Disconnect this account and remove its mail?'))return;api('/accounts/'+id,{method:'DELETE'}).then(()=>{loadAccounts();loadMail();draw();toast('Account removed.',0,2500)}).catch(e=>toast(e.message||'Could not remove account.'))}
 if(a==='savename'){const nm=$('#uname').value.trim();if(!nm){toast('Enter your name.');$('#uname').focus();return}api('/settings',{method:'PATCH',body:{name:nm}}).then(d=>{const u=ME&&(ME.user||ME);if(u)u.name=(d&&d.user_name)||nm;toast('Name saved. New drafts will use it.');draw()}).catch(e=>toast(e.message||'Could not save your name.'))}
-if(a==='edprof'){const pp=(ME&&(ME.settings||{}).knowledge_profile?JSON.parse(ME.settings.knowledge_profile):{});$('#pf_role').value=pp.role||'';$('#pf_sig').value=pp.signature||'';$('#pf_tone').value=pp.default_tone||'friendly';$('#pf_vip').value=(pp.vip_senders||[]).join(', ');$('#pf_nu').value=(pp.never_urgent||[]).join(', ');$('#prof').style.display='block';draw()}
-if(a==='cancelprof'){$('#prof').style.display='none';draw()}
-if(a==='saveprof'){const profile={role:$('#pf_role').value.trim(),signature:$('#pf_sig').value.trim(),default_tone:$('#pf_tone').value,language:'English',timezone:'Asia/Kolkata',vip_senders:$('#pf_vip').value.split(',').map(s=>s.trim()).filter(Boolean),never_urgent:$('#pf_nu').value.split(',').map(s=>s.trim()).filter(Boolean),facts_you_may_use:[],reply_snippets:[],dont:[]};api('/settings/profile',{method:'PATCH',body:{profile}}).then(d=>{const u=ME&&(ME.user||ME);if(u&&d.user_name)u.name=d.user_name;$('#prof').style.display='none';toast('Voice profile saved. Drafts will use it.');draw()}).catch(e=>toast(e.message||'Could not save profile.'))}
-if(a==='exp'){if(DEMO){toast('Export started. A download link will arrive by email.',0,3000)}else{api('/settings/export',{method:'POST'}).then(()=>toast('Export started. A download link will arrive by email.',0,3000)).catch(e=>toast(e.message))}}
+if(a==='edprof'){let pp={};try{pp=(ME&&ME.settings&&ME.settings.knowledge_profile?JSON.parse(ME.settings.knowledge_profile):{})}catch(_){pp={}}$('#pf_role').value=pp.role||'';$('#pf_sig').value=pp.signature||'';$('#pf_tone').value=pp.default_tone||'friendly';$('#pf_vip').value=(pp.vip_senders||[]).join(', ');$('#pf_nu').value=(pp.never_urgent||[]).join(', ');$('#prof').style.display='block'}
+if(a==='cancelprof'){$('#prof').style.display='none'}
+if(a==='saveprof'){const profile={role:$('#pf_role').value.trim(),signature:$('#pf_sig').value.trim(),default_tone:$('#pf_tone').value,language:'English',timezone:'Asia/Kolkata',vip_senders:$('#pf_vip').value.split(',').map(s=>s.trim()).filter(Boolean),never_urgent:$('#pf_nu').value.split(',').map(s=>s.trim()).filter(Boolean),facts_you_may_use:[],reply_snippets:[],dont:[]};api('/settings/profile',{method:'PATCH',body:{profile}}).then(d=>{const u=ME&&(ME.user||ME);if(u&&d.user_name)u.name=d.user_name;if(ME&&ME.settings)ME.settings.knowledge_profile=(d&&d.knowledge_profile)||JSON.stringify(profile);$('#prof').style.display='none';toast('Voice profile saved. Drafts will use it.');draw()}).catch(e=>toast(e.message||'Could not save profile.'))}
+if(a==='exp'){if(DEMO){const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),messages:E,tasks:TK},null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const l=document.createElement('a');l.href=u;l.download='inboxpilot-demo-export.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);toast('Demo export downloaded.',0,3000)}else{api('/settings/export',{method:'POST'}).then(data=>{const blob=new Blob([typeof data==='string'?data:JSON.stringify(data,null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const l=document.createElement('a');l.href=u;l.download='inboxpilot-export.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);toast('Export downloaded.',0,3000)}).catch(e=>toast(e.message))}}
 if(a==='del')modal(`<h3 style="font:600 1.4rem var(--df)">Disconnect and delete all</h3><p style="margin:10px 0;color:var(--dim)">This removes all summaries, drafts and tasks. Type your email to confirm.</p><input id="dem" placeholder="sam@studio.com" aria-label="Your email"><div class="dbt" style="margin-top:14px"><button class="b2" data-a="x">Cancel</button><button class="b3" data-a="dc" style="margin-left:auto">Delete everything</button></div>`);
-if(a==='signout'){if(DEMO){S.v='onboard';S.ob=0;draw();toast('Signed out (demo).',0,2500)}else{if(!confirm('Sign out of InboxPilot?'))return;api('/auth/logout',{method:'POST'}).then(()=>{S.v='onboard';S.ob=0;draw();toast('Signed out.',0,2500)}).catch(e=>toast(e.message||'Could not sign out.'))}}
-if(a==='x')mclose();if(a==='dc'){const em=$('#dem').value.trim();if(DEMO){if(em.toLowerCase()==='sam@studio.com'){mclose();act('Deleted all data');S.v='onboard';draw();toast('Everything was removed.',0,3000)}else $('#dem').style.borderColor='var(--cor)'}else{if(!em){$('#dem').style.borderColor='var(--cor)';return}api('/settings/data',{method:'DELETE',body:{confirm_email:em}}).then(()=>{mclose();act('Deleted all data');S.v='onboard';draw();toast('Everything was removed.',0,3000)}).catch(e=>{$('#dem').style.borderColor='var(--cor)';toast(e.message||'Could not delete your data.')})}}
+if(a==='signout'){if(DEMO){logoutFlow()}else{if(!confirm('Sign out of InboxPilot?'))return;logoutFlow()}}
+if(a==='x')mclose();if(a==='dc'){const em=$('#dem').value.trim();if(DEMO){if(em.toLowerCase()==='sam@studio.com'){mclose();act('Deleted all data');logoutFlow();toast('Everything was removed.',0,3000)}else $('#dem').style.borderColor='var(--cor)'}else{if(!em){$('#dem').style.borderColor='var(--cor)';return}api('/settings/data',{method:'DELETE',body:{confirm_email:em}}).then(()=>{mclose();ME=null;E.length=0;TK.length=0;S.accs=[];DIG=null;ws.hidden=true;document.body.classList.remove('inws');if(home&&home.p)home.p.insertBefore(ap,home.n);S.v='inbox';S.f=-1;draw();lab();scrollTo(0,0);toast('Everything was removed.',0,3000)}).catch(e=>{$('#dem').style.borderColor='var(--cor)';toast(e.message||'Could not delete your data.')})}}
 if(a==='mgs'){const g=$('#mg');if(g.dataset.s==='ready')touch(g,()=>{g.dataset.s='sent';$('#mgs').textContent='Sent ✓'})}if(a==='mgr'){$('#mg').dataset.s='ready';$('#mgs').textContent='Waiting for you'}}});
 document.addEventListener('change',e=>{if(e.target.name==='acc'){S.acc=+e.target.value;act('Access level changed')}if(e.target.id==='ret'){S.ret=e.target.value;act('Retention changed');patchSettings({retention:e.target.value})}});
-addEventListener('keydown',e=>{const k=e.key,mc=e.ctrlKey||e.metaKey;if(mc&&k.toLowerCase()==='k'){e.preventDefault();$('#md')?pal():pal();return}if(k==='Escape'){mclose();return}
+addEventListener('keydown',e=>{const k=e.key,mc=e.ctrlKey||e.metaKey;if(mc&&k.toLowerCase()==='k'){e.preventDefault();$('#md')?mclose():pal();return}if(k==='Escape'){mclose();return}
 if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable||$('#md'))return;if(k==='?'){keys();return}
 if(S.v==='train'){if(/^[0-4]$/.test(k)){e.preventDefault();saveLane(+k);return}if(k==='s'){e.preventDefault();skipTrain();return}}
-if(S.v!=='inbox'){if(S.v==='tasks'&&k==='a'){TK.forEach(t=>t.s=0);draw()}return}
+if(S.v!=='inbox'){if(S.v==='tasks'&&k==='a'){TK.forEach(t=>{if(t.s){t.s=0;if(!DEMO&&t.id)api('/tasks/'+t.id+'/accept',{method:'POST'}).catch(()=>{})}});draw()}return}
 const l=L(),i=l.indexOf(E[S.sel]),e0=E[S.sel];
 if(k==='j'&&i<l.length-1){S.sel=E.indexOf(l[i+1]);draw()}else if(k==='k'&&i>0){S.sel=E.indexOf(l[i-1]);draw()}else if(!e0)return;
-else if(k==='r'&&!e0.d)draft(e0);else if(k==='s'){go('sched')}else if(k==='t')mkTask(e0);else if(k==='e')gone(S.sel);else if(k==='h')snz();else if(/^[1-5]$/.test(k))reclass(S.sel,+k-1);else if(mc&&k==='Enter')send(e0)});
+else if(k==='r'&&!e0.d)draft(e0);else if(k==='s'){go('sched');loadSlots(e0)}else if(k==='t')mkTask(e0);else if(k==='e')gone(S.sel);else if(k==='h')snz();else if(/^[1-5]$/.test(k))reclass(S.sel,+k-1);else if(mc&&k==='Enter')send(e0)});
 /* misc */
 const FT={'MVP (v0.1)':['Gmail and Outlook OAuth','Google and Microsoft Calendar','Smart triage','Draft reply','Thread summary','Meeting scheduling','Approval-first UI'],'v1.0':['Email to to-do','Unanswered-message reminders','Tone and style learning','Daily digest','Snooze, labels, shortcuts','Browser extension','Mobile app'],'v2.0 Premium / Team':['Custom domains and shared inboxes','Advanced analytics','Automation rules','Slack, Notion, Asana, Trello','HubSpot and Salesforce','Team admin, SSO/SAML, audit logs']};let fk=Object.keys(FT)[0];
 const ff=()=>{$('#ft').innerHTML=Object.keys(FT).map(k=>`<button class="chip2" role="tab" data-ft="${k}" aria-pressed="${k===fk}">${k}</button>`).join('');$('#fl').innerHTML=FT[fk].map(x=>`<span>${x}</span>`).join('')};ff();
@@ -1896,7 +2001,13 @@ function authRequired() {
   if (ME) return;
   try {
   const existing = $('.lgo');
-  if (existing) existing.remove();
+  if (existing) {
+    // Reuse the open sign-in dialog instead of rebuilding it (rebuilding
+    // detaches the form while its submit handler is still writing errors).
+    const inp = existing.querySelector('input[name="e"]');
+    if (inp) inp.focus();
+    return;
+  }
   const o = document.createElement("div");
   o.className = "lgo";
   o.innerHTML = `<form class="lg glass" method="post" action="javascript:void(0)" novalidate role="dialog" aria-modal="true" aria-labelledby="lgt"><h3 id="lgt">Sign in to your flight deck</h3><p class="lead" style="margin:6px 0 0;font-size:.95rem">Your session is cookie-only. Nothing is stored on this page.</p><div class="er" role="alert"></div><label>Email<input name="e" type="email" autocomplete="email" placeholder="sam@studio.com"></label><label>Password<input name="p" type="password" autocomplete="current-password" placeholder="6 or more characters"></label><label data-reg hidden>Name (first time)<input name="n" autocomplete="name" placeholder="Sam Rivera"></label><button class="b1" type="submit">Sign in</button><button class="b2" type="button" data-toggle-reg>New here? Create an account</button><button class="b2" type="button" data-demo hidden>Use demo account</button><button class="b2" type="button" data-sso="Google">Continue with Google</button><button class="b2" type="button" data-sso="Microsoft">Continue with Microsoft</button><p class="mo" style="color:var(--faint);margin-top:12px">Demo data keeps working while the API is offline.</p></form>`;
@@ -1969,13 +2080,21 @@ function authRequired() {
   f.addEventListener("keydown", ev => {
     if (ev.key === "Escape") o.remove();
   });
+  // Escape closes the dialog even after focus leaves the form, and focus
+  // starts in the email field so keyboard users land in the right place.
+  const onDocKey = ev => {
+    if (!document.body.contains(o)) { document.removeEventListener("keydown", onDocKey); return; }
+    if (ev.key === "Escape" && !$('#md')) { o.remove(); document.removeEventListener("keydown", onDocKey); }
+  };
+  document.addEventListener("keydown", onDocKey);
+  f.e.focus();
   o.addEventListener("click", ev => { if (ev.target === o) o.remove(); });
   } catch (e) {
     toast("Could not open the sign-in window. Please refresh the page and try again.", 0, 4000);
   }
 }
 
-async function mount() {
+async function mount(initialView) {
   // ap belongs inside the workspace's #wm scroll container, not directly
   // under body. Keeping it outside/under the landing page leaves only the
   // 52px header visible (the screenshot's empty blue page).
@@ -1994,9 +2113,11 @@ async function mount() {
 
   // Auth success is authoritative: never return to login/onboarding because
   // one optional boot request is temporarily unavailable.
-  S.v = 'inbox';
+  S.v = initialView || 'inbox';
   S.f = -1;
+  if (S.v === 'onboard') { S.ob = 0; S.syncStarted = 0; S.syncJob = null; S.sync = 0; }
   draw();
+  if (initialView && initialView !== 'inbox') viewLoad(initialView);
 
   await loadAccounts().catch(() => {});
   await bootData().catch(() => {});
@@ -2090,10 +2211,7 @@ async function boot() {
       await resumePendingSend();
     }
   } else {
-    // ip_session may exist from the login response while a stale /auth/me
-    // probe 401s during reload. Preserve the workspace and let the next
-    // successful data request restore profile state.
-    if (cookie("ip_session") === "1" || ME) {
+    if (ME) {
       await mount();
       return;
     }
@@ -2102,14 +2220,16 @@ async function boot() {
     $('#avn').textContent = u.name;
     $('#ave').textContent = u.email;
     S.v = 'inbox'; S.f = -1; draw();
-    authRequired();
+    // Do not auto-open the sign-in dialog over the landing page. It opens from
+    // Sign in / Connect Gmail so every marketing button stays clickable.
   }
 }
 /* expose to the page-level click handler */
 window.signedIn = signedIn;
 window.authRequired = authRequired;
 window.logoutFlow = logoutFlow;
-window.openWorkspace = () => fly(innerWidth/2, innerHeight/2, currentUser().name, mount);
+window.mount = mount;
+window.openWorkspace = view => fly(innerWidth/2, innerHeight/2, currentUser().name, () => mount(view));
 boot();
 })();
 </script>
@@ -2145,8 +2265,8 @@ const fq=document.createElement('section');fq.className='sc';fq.style.paddingBot
 /* workspace pages */
 const nv2=v=>{S.v=v;draw();mclose()};
 V.board=()=>{const C=[['Suggested',t=>t.s&&!t.x],['To do',t=>!t.s&&!t.x&&!t.k],['Doing',t=>!t.s&&!t.x&&t.k],['Done',t=>t.x]];
-return `<h2 class="vt">Board</h2><p class="mo" style="color:var(--dim)">Drag cards between columns, or use the arrow buttons.</p><div class="kb">${C.map((c,ci)=>`<div class="kc" data-col="${ci}"><h3>${c[0]}<b>${TK.filter(c[1]).length}</b></h3>${TK.map((t,i)=>c[1](t)?`<div class="kd" draggable="true" data-bi="${i}" data-c="${ci}" tabindex="0"><b>${t.t}</b><small class="mo">${t.d}</small><div class="mv">${ci?`<button data-bm="${i}:${ci-1}" aria-label="Move left">‹</button>`:''}${ci<3?`<button data-bm="${i}:${ci+1}" aria-label="Move right">›</button>`:''}</div></div>`:'').join('')}</div>`).join('')}</div>`};
-const mv=(i,c,at)=>{const t=TK[i];t.s=c===0?1:0;t.x=c===3?1:0;t.k=c===2?1:0;if(c===3)at&&burst(...at);draw();$(`[data-bi="${i}"]`)?.focus()};
+return `<h2 class="vt">Board</h2><p class="mo" style="color:var(--dim)">Drag cards between columns, or use the arrow buttons.</p><div class="kb">${C.map((c,ci)=>`<div class="kc" data-col="${ci}"><h3>${c[0]}<b>${TK.filter(c[1]).length}</b></h3>${TK.map((t,i)=>c[1](t)?`<div class="kd" draggable="true" data-bi="${i}" data-c="${ci}" tabindex="0"><b>${esc(t.t)}</b><small class="mo">${esc(t.d)}</small><div class="mv">${ci?`<button data-bm="${i}:${ci-1}" aria-label="Move left">‹</button>`:''}${ci<3?`<button data-bm="${i}:${ci+1}" aria-label="Move right">›</button>`:''}</div></div>`:'').join('')}</div>`).join('')}</div>`};
+const mv=(i,c,at)=>{const t=TK[i];if(!t)return;t.s=c===0?1:0;t.x=c===3?1:0;t.k=c===2?1:0;if(!DEMO&&t.id){const st=c===0?'suggested':(c===3?'done':'open');api('/tasks/'+t.id,{method:'PATCH',body:{status:st}}).catch(e=>toast(e.message))}if(c===3)at&&burst(...at);draw();$(`[data-bi="${i}"]`)?.focus()};
 const pol=(raw,tn,to)=>{const s=raw.replace(/\s+/g,' ').trim();if(!s)return'';const nm=(to.includes('@')?to.split('@')[0].split(/[._-]/)[0]:'')||'there',N=nm[0].toUpperCase()+nm.slice(1);let ss=s.split(/(?<=[.!?])\s+/).map(x=>x[0].toUpperCase()+x.slice(1)).map(x=>/[.!?]$/.test(x)?x:x+'.');if(tn===2)ss=ss.slice(0,2);return `${tn===1?'Dear':'Hi'} ${N},\n\n${ss.join(' ')}\n\n${['Thanks so much,','Kind regards,','Thanks,'][tn]}`};
 let CT2=0;const wc=()=>{const t=$('#cb');$('#cc').textContent=(t.value.trim()?t.value.trim().split(/\s+/).length:0)+' words'};
 V.compose=()=>`<h2 class="vt">New message</h2><div class="cmp"><label>To<input id="ct" type="email" placeholder="maya@client.com" autocomplete="off"></label><label>Subject<input id="cs" placeholder="What is this about?"></label><div class="tg2" style="margin-top:14px">${['Friendly','Formal','Short'].map((x,i)=>`<button class="chip2" data-tn="${i}" aria-pressed="${CT2===i}">${x}</button>`).join('')}</div><label>Message<textarea id="cb" placeholder="Jot a few rough notes. InboxPilot turns them into an email in your tone."></textarea></label><div class="cer" id="ce" role="alert"></div><div class="cf"><span class="mo" id="cc">0 words</span><button class="b2" data-cx="ai">Polish with AI</button><button class="b1" data-cx="snd">Approve and send</button></div></div>`;
@@ -2157,7 +2277,7 @@ EV.forEach((e,i)=>h+=`<div class="ev c${i%3}" style="grid-column:${e[0]+2};grid-
 return h+`</div><div class="wf"><span class="mo" id="wn">${HOLD.size} held</span><button class="b1" data-ws2 ${HOLD.size?'':'disabled'}>Offer to Dev</button></div>`};
 CMD.push(['New message','C',()=>nv2('compose')],['Open board','B',()=>nv2('board')],['Open week view','W',()=>nv2('week')],['Customize look','',()=>tgl()]);
 /* rail extras + activity */
-const nav=()=>{const r=$('#ap .rl');if(r&&!$('.xn',r)){const f=$('.rf',r);[['compose','✎','Compose'],['board','▦','Board'],['week','▤','Week']].forEach(a=>{const b=document.createElement('button');b.className='ri xn'+(S.v===a[0]?' on':'');b.dataset.v=a[0];b.setAttribute('aria-label',a[2]);b.innerHTML=`<span>${a[1]}</span><span class="rn">${a[2]}</span><b></b>`;r.insertBefore(b,f)})}const n=$('#bn');if(n)n.textContent=LOG.length};
+const nav=()=>{const r=$('#ap .rl');if(r&&!$('.xn',r)){const f=$('.rf',r);[['compose','✎','Compose']].forEach(a=>{const b=document.createElement('button');b.className='ri xn'+(S.v===a[0]?' on':'');b.dataset.v=a[0];b.setAttribute('aria-label',a[2]);b.innerHTML=`<span>${a[1]}</span><span class="rn">${a[2]}</span><b></b>`;r.insertBefore(b,f)})}const n=$('#bn');if(n){const c=LOG.length;n.textContent=c>99?'99+':String(c);n.style.display=c?'':'none'}};
 const _e=draw;draw=function(){_e();nav()};nav();
 let _sk=null;const _e2=draw;draw=function(){const a=$('#ap'),m={};if(a)['.rl','.lsw','.rdw','.mn.one'].forEach(s=>{const n=a.querySelector(s);if(n)m[s]=n.scrollTop});const vk=S.v,lk=S.v+':'+S.f,rk=S.v+':'+S.sel;_e2();if(a&&_sk){const ok={'.rl':true,'.mn.one':_sk.v===vk,'.lsw':_sk.l===lk,'.rdw':_sk.r===rk};for(const s in m){if(ok[s]){const n=a.querySelector(s);if(n)n.scrollTop=m[s]}}}_sk={v:vk,l:lk,r:rk}};
 /* events */
@@ -2177,7 +2297,7 @@ if(k==='snd'){if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)){er.textContent='Ente
 const keep=[to,$('#cs').value,b.value];
 if(DEMO){sendFx(to)(1800).then(()=>{burst(...ctr(x));act('Sent new message to '+to);toast(`Sent to ${esc(to)}. Undo (8s)`,()=>{act('Undid send to '+to);nv2('compose');$('#ct').value=keep[0];$('#cs').value=keep[1];$('#cb').value=keep[2];wc()},8000);nv2('inbox')});return}
 x.disabled=true;er.textContent='Sending…';
-const fx=sendFx(to);api('/messages/send',{method:'POST',body:{to:to,subject:$('#cs').value.trim(),body:b.value}}).then(async()=>{await fx(2000);burst(...ctr(x));act('Sent new message to '+to);toast(`Sent to ${esc(to)}.`);nv2('inbox')}).catch(async err=>{await fx(0);if(err.code==='send_scope_missing'||err.code==='no_account'){gmailSendConsent({kind:'new',to:to,subject:$('#cs').value.trim(),body:b.value});return}er.textContent=err.message||'Could not send the message.';x.disabled=false})}}
+const fx=sendFx(to);api('/messages/send',{method:'POST',body:{to:to,subject:$('#cs').value.trim(),body:b.value}}).then(async()=>{await fx(2000);burst(...ctr(x));act('Sent new message to '+to);loadSent();toast(`Sent to ${esc(to)}.`);nv2('inbox')}).catch(async err=>{await fx(0);if(err.code==='send_scope_missing'||err.code==='no_account'){gmailSendConsent({kind:'new',to:to,subject:$('#cs').value.trim(),body:b.value});return}er.textContent=err.message||'Could not send the message.';x.disabled=false})}}
 },true);
 document.addEventListener('input',e=>{if(e.target.id==='cb')wc()});
 document.addEventListener('click',e=>{const k=e.target.closest?.('[data-tk]');if(k&&!TK[+k.dataset.tk].x)burst(...ctr(k))},true);
@@ -2211,15 +2331,15 @@ const col=sorted?LC[p.L]:(dk?'#A7A9CF':'#4B4E7D'),al=Math.min(1,(W-p.x)/(W*.15))
 g.globalAlpha=al*.5;g.strokeStyle=col;g.lineWidth=1.5*d;g.beginPath();for(let k=0;k<p.tr.length;k+=2)k?g.lineTo(p.tr[k],p.tr[k+1]):g.moveTo(p.tr[k],p.tr[k+1]);g.stroke();
 g.globalAlpha=al;g.fillStyle=col;g.fillRect(p.x-5*d,p.y-3.5*d,10*d,7*d);g.strokeStyle=dk?'#0F1024':'#fff';g.lineWidth=d;g.beginPath();g.moveTo(p.x-5*d,p.y-3.5*d);g.lineTo(p.x,p.y+.5*d);g.lineTo(p.x+5*d,p.y-3.5*d);g.stroke();
 if(p.x>W+30*d){Object.assign(p,mk(0));p.b=p.y}}g.globalAlpha=1};
-if(RM()){draw(0)}else(function k(t){requestAnimationFrame(k);if(vis&&!document.hidden)draw(t)})(0)
+if(RM()){draw(0)}else(function k(t){requestAnimationFrame(k);if(vis&&!document.hidden)draw(t)})(0)}
 /* headline: split letters, entrance, variable-font proximity */
 const TXT=['Your inbox,','sorted before','you open it.'];let k=0;
 h1.setAttribute('aria-label',TXT.join(' '));h1.classList.add('wt');
 h1.innerHTML=TXT.map(l=>`<span class="hx" aria-hidden="true">${l.split(' ').map(w=>`<span class="wd">${[...w].map(c=>`<i class="ch" style="--k:${k++}">${c}</i>`).join('')}</span>`).join(' ')}</span>`).join('');
 Promise.race([document.fonts?Promise.all([document.fonts.load("600 4rem Fraunces"),document.fonts.load("italic 600 4rem Fraunces")]):0,new Promise(r=>setTimeout(r,1600))]).then(()=>h1.classList.remove('wt'));
-{const ch=$$('.ch',h1);let px=-1e4,py=-1e4,vis=1;hero.addEventListener('pointermove',e=>{px=e.clientX;py=e.clientY});hero.addEventListener('pointerleave',()=>px=py=-1e4);new IntersectionObserver(([e])=>vis=e.isIntersecting).observe(hero);}
+const ch=$$('.ch',h1);let px=-1e4,py=-1e4,vis=1;hero.addEventListener('pointermove',e=>{px=e.clientX;py=e.clientY});hero.addEventListener('pointerleave',()=>px=py=-1e4);new IntersectionObserver(([e])=>vis=e.isIntersecting).observe(hero);
 if(!RM())(function f(t){requestAnimationFrame(f);if(!vis||document.hidden||calm()||h1.classList.contains('wt'))return;const rc=ch.map(c=>c.getBoundingClientRect());
-ch.forEach((c,i)=>{const r=rc[i],p=Math.max(0,1-Math.hypot(px-r.left-r.width/2,py-r.top-r.height/2)/170);c.style.fontVariationSettings=`'opsz' 144,'wght' ${Math.min(900,480+70*Math.sin(t/900-i*.4)+p*400)|0},'SOFT' ${(30+p*70)|0},'WONK' ${p>.35?1:0}`});})}(0)
+ch.forEach((c,i)=>{const r=rc[i],p=Math.max(0,1-Math.hypot(px-r.left-r.width/2,py-r.top-r.height/2)/170);c.style.fontVariationSettings=`'opsz' 144,'wght' ${Math.min(900,480+70*Math.sin(t/900-i*.4)+p*400)|0},'SOFT' ${(30+p*70)|0},'WONK' ${p>.35?1:0}`})})(0);
 /* lead + staggered intro */
 const lead=$('.lead',hero);if(lead){lead.classList.remove('late');lead.innerHTML=lead.textContent.trim().split(/\s+/).map((w,i)=>`<span class="lw" style="--k:${i}">${w}</span>`).join(' ')}
 $$('.late',hero).forEach(e=>e.classList.remove('late'));

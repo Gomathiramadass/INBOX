@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, current_app, jsonify, make_response, redirect, request
 from flask_jwt_extended import create_access_token, get_jwt_identity, jwt_required, set_access_cookies
 from sqlalchemy import delete, func, select
+from argon2 import PasswordHasher
 
 from ..extensions import db
 from ..models import (
@@ -24,7 +25,10 @@ from ..models import (
     ActivityLog,
     AiTriageCache,
     CalendarEvent,
+    CorrectedMail,
     Draft,
+    DraftEdit,
+    Label,
     Message,
     Outbox,
     PendingSend,
@@ -33,6 +37,7 @@ from ..models import (
     SlotProposal,
     Task,
     Thread,
+    User,
 )
 from ..schemas.accounts import (
     AccountOut,
@@ -47,6 +52,7 @@ from app.jobs.sync import SYNC_JOBS, schedule_sync
 from .auth import session_hint_max_age
 
 bp = Blueprint("accounts", __name__)
+ph = PasswordHasher()
 
 # OAuth CSRF states: state -> user_id (single-process dev server).
 # Keyed by state (not user_id) so the callback can identify the user
@@ -277,8 +283,9 @@ def sync_account_endpoint(account_id: str):
 @bp.get("/jobs/<string:job_id>")
 @jwt_required()
 def get_job_status(job_id: str):
+    user_id = get_jwt_identity()
     job = SYNC_JOBS.get(job_id)
-    if not job:
+    if not job or (job.get("user_id") and job["user_id"] != user_id):
         return _err("not_found", "Job not found.", 404)
     return (
         JobResponse(
@@ -315,11 +322,14 @@ def delete_account(account_id: str):
 
     # Children first, then parents.
     if message_id_list:
+        db.session.execute(delete(Label).where(Label.message_id.in_(message_id_list)))
+        db.session.execute(delete(CorrectedMail).where(CorrectedMail.message_id.in_(message_id_list)))
         db.session.execute(delete(Reminder).where(Reminder.message_id.in_(message_id_list)))
         db.session.execute(delete(SlotProposal).where(SlotProposal.message_id.in_(message_id_list)))
         db.session.execute(delete(AiTriageCache).where(AiTriageCache.message_id.in_(message_id_list)))
         db.session.execute(delete(Message).where(Message.id.in_(message_id_list)))
     if draft_id_list:
+        db.session.execute(delete(DraftEdit).where(DraftEdit.draft_id.in_(draft_id_list)))
         db.session.execute(delete(PendingSend).where(PendingSend.draft_id.in_(draft_id_list)))
         db.session.execute(delete(Outbox).where(Outbox.draft_id.in_(draft_id_list)))
         db.session.execute(delete(Draft).where(Draft.id.in_(draft_id_list)))

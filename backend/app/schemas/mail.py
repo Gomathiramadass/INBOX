@@ -19,6 +19,7 @@ class MessageResponse(BaseModel):
     reason: str | None = None
     needs_review: bool = False
     received_at: datetime | None = None
+    direction: str = "received"
     archived: bool
     snoozed_until: datetime | None = None
     summary: str | None = None
@@ -32,6 +33,7 @@ class MessageResponse(BaseModel):
 class MailListResponse(BaseModel):
     messages: list[MessageResponse]
     lane_counts: list[int]
+    sent_count: int = 0
     cursor: str | None = None
 
 

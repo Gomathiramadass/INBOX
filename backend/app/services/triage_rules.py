@@ -349,15 +349,6 @@ LOW_PRIORITY_KEYWORDS = [
     "announcement:", "update:", "news:", "newsletter:",
 ]
 
-print("triage_rules loaded — keyword counts:")
-print(f"  PROMO_KEYWORDS: {len(PROMO_KEYWORDS)}")
-print(f"  TRANSACTIONAL_KEYWORDS: {len(TRANSACTIONAL_KEYWORDS)}")
-print(f"  URGENT_KEYWORDS: {len(URGENT_KEYWORDS)}")
-print(f"  NEEDS_REPLY_KEYWORDS: {len(NEEDS_REPLY_KEYWORDS)}")
-print(f"  FYI_KEYWORDS: {len(FYI_KEYWORDS)}")
-print(f"  NEWSLETTER_KEYWORDS: {len(NEWSLETTER_KEYWORDS)}")
-print(f"  LOW_PRIORITY_KEYWORDS: {len(LOW_PRIORITY_KEYWORDS)}")
-
 
 def _text(msg: dict) -> str:
     return " ".join(
@@ -440,7 +431,7 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
             "source": "rule",
             "sender_type": "person",
             "needs_reply": int(learned_rule.lane) == 1,
-            "reason": f"learned rule: {learned_rule.reason or 'user correction'}",
+            "reason": f"learned rule: {learned_rule.target_type}={learned_rule.target_value}",
             "key_facts": [],
             "needs_review": False,
         }
@@ -539,9 +530,9 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
         category = 1
         if never_urgent and domain in never_urgent:
             category = 1
-        # Important sender: never below lane 1
+        # Important sender: never below lane 1 (0 is highest priority, 1 is needs_reply)
         if sender_importance >= 0.5:
-            category = max(category, 1)
+            category = min(category, 1)
         return {
             "category": category,
             "confidence": 0.75,
@@ -583,7 +574,7 @@ def triage_rules(msg: dict, user_profile: dict | None = None) -> dict | None:
         if any(kw in text for kw in URGENT_KEYWORDS):
             category = 0 if not (never_urgent and domain in never_urgent) else 1
             if sender_importance >= 0.5:
-                category = max(category, 1)
+                category = min(category, 1)
             return {
                 "category": category,
                 "confidence": 0.7,

@@ -61,12 +61,16 @@ def _active_now() -> datetime:
 
 
 def _lane_counts_query(user_id: str, now: datetime):
-    """Return list of 5 lane counts for active (non-archived, non-snoozed-future) messages."""
+    """Return list of 5 lane counts for active received mail.
+
+    Sent mail has its own page/count and must never inflate a received lane.
+    """
     counts = []
     for cat in range(5):
         cnt = (
             _user_query(user_id)
             .filter(
+                Message.direction == "received",
                 Message.archived.is_(False),
                 Message.category == cat,
                 or_(
@@ -78,6 +82,23 @@ def _lane_counts_query(user_id: str, now: datetime):
         )
         counts.append(cnt or 0)
     return counts
+
+
+def _sent_count_query(user_id: str, now: datetime) -> int:
+    """Count active sent mail (separate from the 5 received lane counts)."""
+    return (
+        _user_query(user_id)
+        .filter(
+            Message.direction == "sent",
+            Message.archived.is_(False),
+            or_(
+                Message.snoozed_until.is_(None),
+                Message.snoozed_until <= now,
+            ),
+        )
+        .count()
+        or 0
+    )
 
 
 def _plain(value):
@@ -110,6 +131,9 @@ def list_mail():
     user_id = get_jwt_identity()
     lane = request.args.get("lane", type=int)
     cursor = request.args.get("cursor")
+    # "received" (default) feeds the 5 triage lanes, "sent" feeds the separate
+    # Sent page and "all" returns both (used by integrations/debugging).
+    direction = (request.args.get("direction") or "received").strip().lower()
 
     now = _active_now()
     q = _user_query(user_id).filter(Message.archived.is_(False))
@@ -117,7 +141,12 @@ def list_mail():
         or_(Message.snoozed_until.is_(None), Message.snoozed_until <= now)
     )
 
-    if lane is not None:
+    if direction == "sent":
+        q = q.filter(Message.direction == "sent")
+    elif direction != "all":
+        q = q.filter(Message.direction == "received")
+
+    if lane is not None and direction != "sent":
         q = q.filter(Message.category == lane)
 
     q = q.order_by(Message.received_at.desc())
@@ -133,6 +162,7 @@ def list_mail():
     messages = q.limit(per_page).all()
 
     lane_counts = _lane_counts_query(user_id, now)
+    sent_count = _sent_count_query(user_id, now)
 
     next_cursor = None
     if len(messages) == per_page:
@@ -142,6 +172,7 @@ def list_mail():
         MailListResponse(
             messages=[_map_message(m) for m in messages],
             lane_counts=lane_counts,
+            sent_count=sent_count,
             cursor=next_cursor,
         ).model_dump()
     ), 200
@@ -209,10 +240,6 @@ def reclassify(message_id: str):
         msg.thread.subject if msg.thread else None,
         predicted_lane=old_category,
     )
-
-    # Update sender stats: reclassified
-    from app.services.sender_stats import update_sender_stats
-    update_sender_stats(user_id, msg.from_email, reclassified=True)
 
     feedback = Feedback(
         user_id=user_id,
@@ -405,16 +432,13 @@ def create_label():
     msg.source = source
     db.session.add(msg)
 
-    # Record as label + correction for learned rules
+    # Record as label + correction for learned rules + sender stats
     from app.services.triage import record_triage_correction
     record_triage_correction(
         user_id, message_id, lane, msg.from_email,
         msg.thread.subject if msg.thread else None,
         predicted_lane=original_lane,
     )
-    # Update sender stats (reclassified)
-    from app.services.sender_stats import update_sender_stats
-    update_sender_stats(user_id, msg.from_email, reclassified=True)
 
     db.session.commit()
 

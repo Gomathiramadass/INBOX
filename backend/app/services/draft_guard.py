@@ -47,11 +47,12 @@ def find_banned_phrases(body: str) -> list[str]:
 
 
 def strip_banned_phrases(body: str, phrases: list[str]) -> str:
-    """Remove banned phrases from a body, collapsing whitespace."""
+    """Remove banned phrases from a body, preserving paragraph breaks."""
     text = body or ""
     for p in phrases:
-        text = text.replace(p, " ")
-    text = re.sub(r"\s+", " ", text).strip()
+        text = re.sub(re.escape(p), " ", text, flags=re.I)
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    text = re.sub(r" *\n *", "\n", text).strip()
     return text
 
 
@@ -109,9 +110,9 @@ def guard_draft(
     if uv:
         warnings.append("unverified_facts")
 
-    # 4. Length.
-    incoming_len = len((incoming_subject or "") + " " + (incoming_snippet or ""))
-    if is_too_long(body, incoming_len):
+    # 4. Length (compare word counts).
+    incoming_words = len(((incoming_subject or "") + " " + (incoming_snippet or "")).split())
+    if is_too_long(body, incoming_words):
         warnings.append("too_long")
 
     # 5. no_reply_needed is signalled by an empty draft from the model.

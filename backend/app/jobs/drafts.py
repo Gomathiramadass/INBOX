@@ -204,11 +204,19 @@ def generate_draft(app, draft_id: str, style: str = "default") -> None:
             assumptions = ""
 
         # Run guards on the produced body.
+        allowed = "\n".join(
+            p for p in (
+                thread_ctx["subject"],
+                thread_ctx["snippet"],
+                thread_ctx["body"],
+                context["knowledge_snippets"],
+            ) if p
+        )
         guarded = guard_draft(
             body,
             thread_ctx["subject"],
-            thread_ctx["snippet"],
-            context["knowledge_snippets"],
+            thread_ctx["body"] or thread_ctx["snippet"],
+            allowed,
         )
         body = guarded["body"]
         if not placeholders:

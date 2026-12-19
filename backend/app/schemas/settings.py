@@ -21,7 +21,7 @@ class SettingsPatchRequest(BaseModel):
     access_level: str | None = Field(default=None, pattern="^(read_only|read_draft|read_draft_send)$")
     learn_style: bool | None = None
     track_replies: bool | None = None
-    retention: str | None = Field(default=None, pattern="^(24h|7d|30d)$")
+    retention: str | None = Field(default=None, pattern="^(24h|7d|30d|sum)$")
     reduce_motion: bool | None = None
 
 

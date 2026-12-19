@@ -250,7 +250,10 @@ class GeminiProvider(AIProvider):
         if not isinstance(data, dict):
             self.last_fallback = self.last_error or "invalid_json"
             result = self._fallback.triage(msg)
-            self._write_cache(message_id, result)
+            # Only cache permanent invalid JSON; transient rate-limit/budget/key
+            # fallbacks must retry Gemini later.
+            if self.last_error is None:
+                self._write_cache(message_id, result)
             return result
 
         try:

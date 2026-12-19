@@ -61,7 +61,7 @@ class OllamaProvider(AIProvider):
                 "deadline": None,
             }
 
-    def draft(self, thread: dict, style: str, context: dict) -> str:
+    def draft(self, thread: dict, style: str, context: dict) -> dict:
         system = (
             "You write a short email reply in the user's tone. "
             "Use only facts from the thread. Plain text only. No send or calendar calls. "
@@ -71,10 +71,18 @@ class OllamaProvider(AIProvider):
             f"Thread subject: {thread.get('subject','')}\n"
             f"From: {thread.get('from_name','')} <{thread.get('from_email','')}>\n"
             f"Snippet: {thread.get('snippet','')}\n"
+            f"Body: {thread.get('body','')}\n"
             f"Style: {style}\n"
             f"Context: {context}"
         )
-        return self._chat(system, user)
+        text = self._chat(system, user)
+        return {
+            "draft": (text or "").strip(),
+            "placeholders": [],
+            "assumptions": [],
+            "answers_all_asks": True,
+            "warnings": [],
+        }
 
     def extract_tasks(self, msg: dict) -> list[dict]:
         system = (

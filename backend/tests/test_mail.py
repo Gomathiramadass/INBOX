@@ -108,6 +108,34 @@ def test_seed_message_categories_match_e_array(app, client):
         )
 
 
+def test_sent_mail_has_own_count_and_never_inflates_lanes(app, client):
+    """Sent mail gets its own count/page and never enters the received lanes."""
+    user_id = _create_user(app, "sender@example.com")
+    with app.app_context():
+        account = Account.query.filter_by(user_id=user_id).first()
+        thread = Thread.query.filter_by(account_id=account.id).first()
+        db.session.add(Message(
+            thread_id=thread.id, user_id=user_id, account_id=account.id,
+            from_name="You", from_email="sender@example.com",
+            snippet="Sent body", body_text="Sent body", category=0,
+            received_at=datetime.now(timezone.utc), archived=False,
+            direction="sent",
+        ))
+        db.session.commit()
+
+    headers = _login(client, "sender@example.com")
+    data = client.get("/api/v1/mail", headers=headers).get_json()
+    assert data["lane_counts"] == [1, 2, 1, 1, 1], data["lane_counts"]
+    assert data["sent_count"] == 1
+    assert len(data["messages"]) == 6
+    assert all(m["direction"] == "received" for m in data["messages"])
+
+    sent = client.get("/api/v1/mail?direction=sent", headers=headers).get_json()
+    assert sent["sent_count"] == 1
+    assert len(sent["messages"]) == 1
+    assert sent["messages"][0]["direction"] == "sent"
+
+
 def test_isolation_get_message(app, client):
     """User B gets 404 for user A's message id."""
     _create_user(app, "alice3@example.com")

@@ -21,7 +21,7 @@ services:
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: GOOGLE_REDIRECT_URI
-        value: https://inboxpilot.onrender.com/api/v1/accounts/callback/google
+        value: https://inbox-9njq.onrender.com/api/v1/accounts/callback/google
       - key: AI_PROVIDER
         value: mock
       - key: REAL_SEND_ENABLED
@@ -29,7 +29,7 @@ services:
       - key: SYNC_INTERVAL_MINUTES
         value: "0.5"
       - key: FRONTEND_ORIGIN
-        value: https://inboxpilot.onrender.com
+        value: https://inbox-9njq.onrender.com
     # Note: Render free tier does not include persistent disk.
     # SQLite data will reset on each deploy. For persistent data,
     # add a Render PostgreSQL database and update DATABASE_URL.

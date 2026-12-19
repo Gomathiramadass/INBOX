@@ -17,7 +17,7 @@ from ..schemas.drafts import (
     DraftSendResponse,
 )
 from ..services.audit import log_action
-from ..services.draft_guard import placeholders_remaining
+from ..services.draft_guard import extract_placeholders, placeholders_remaining
 from ..services.sync import send_gmail
 from ._scope import active_account_criterion
 
@@ -256,6 +256,7 @@ def patch_draft(draft_id: str):
         return _err("invalid_request", "Draft body cannot be empty.", 400)
 
     draft.body = body
+    draft.placeholders = ", ".join(extract_placeholders(body)) or None
     draft.status = "edited"
     draft.version += 1
     db.session.add(draft)

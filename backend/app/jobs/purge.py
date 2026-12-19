@@ -9,7 +9,7 @@ from app.extensions import db
 from app.models import Message, Settings
 from app.services.audit import log_action
 
-RETENTION_DAYS = {"24h": 1, "7d": 7, "30d": 30}
+RETENTION_DAYS = {"sum": 0, "24h": 1, "7d": 7, "30d": 30}
 
 
 def purge_expired(app) -> None:
@@ -24,7 +24,7 @@ def purge_expired(app) -> None:
 
         for settings in users:
             days = RETENTION_DAYS.get(settings.retention)
-            if not days:
+            if days is None:
                 continue
             cutoff = (now - timedelta(days=days)).replace(tzinfo=None)
             result = db.session.execute(

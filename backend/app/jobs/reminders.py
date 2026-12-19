@@ -50,12 +50,31 @@ def check_followups_for_user(
         .all()
     )
 
+    # Track sent timestamps from Outbox (local sends) and also include sent
+    # Drafts without an Outbox row (real Gmail sends).
+    sent_entries: list[tuple[datetime | None, Message]] = [
+        (_as_utc(outbox.created_at), message) for outbox, _draft, message in rows
+    ]
+    outbox_draft_ids = {draft.id for _outbox, draft, _msg in rows}
+    gmail_sent_rows = (
+        db.session.query(Draft, Message)
+        .join(Message, Draft.message_id == Message.id)
+        .filter(
+            Draft.user_id == user_id,
+            Message.user_id == user_id,
+            Draft.status == "sent",
+        )
+        .all()
+    )
+    for draft, message in gmail_sent_rows:
+        if draft.id not in outbox_draft_ids:
+            sent_entries.append((_as_utc(draft.created_at), message))
+
     created: list[str] = []
-    for outbox, _draft, message in rows:
+    for sent_at, message in sent_entries:
         if active_account_id is not None and message.account_id != active_account_id:
             continue
 
-        sent_at = _as_utc(outbox.created_at)
         if sent_at is None:
             continue
 
@@ -70,7 +89,8 @@ def check_followups_for_user(
             .filter(
                 Message.thread_id == message.thread_id,
                 Message.id != message.id,
-                Message.received_at > outbox.created_at,
+                Message.direction == "received",
+                Message.received_at > sent_at,
             )
             .first()
         )

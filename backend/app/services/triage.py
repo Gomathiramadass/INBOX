@@ -215,7 +215,7 @@ def _is_dangerous_low_lane(message: Message, category: int) -> bool:
     # Has a question mark, deadline word, or money amount
     has_question = "?" in text
     has_deadline = any(kw in text for kw in ("deadline", "today", "asap", "by friday", "urgent", "renewal", "signed"))
-    has_money = any(kw in text for kw in ("₹", "rs", "inr", "$", "payment", "invoice", "bill", "pay", "₹"))
+    has_money = any(kw in text for kw in ("₹", "rs", "inr", "$", "payment", "invoice", "bill", "pay"))
     return has_question or has_deadline or has_money
 
 
@@ -280,11 +280,30 @@ def _verifier_promote(
     return current_result
 
 
+def _fallback_result(message: Message, user_id: str) -> dict:
+    """Safe deterministic fallback if the AI provider raises or returns invalid output."""
+    from app.services.ai.mock import MockProvider
+
+    raw = MockProvider().triage(_msg_dict(message))
+    return _apply_rule_result(message, raw, user_id)
+
+
 def triage_message(message: Message, user_id: str, user_profile: dict | None = None) -> dict:
     """Run triage: deterministic rules first, then the v2 AI prompt.
 
     Persists the result on the message and returns a dict the caller can use.
     """
+    if user_profile is None:
+        from app.models import Settings, User
+
+        user_obj = db.session.get(User, user_id)
+        settings_obj = db.session.get(Settings, user_id)
+        user_profile = {
+            "name": user_obj.name if user_obj else "",
+            "email": user_obj.email if user_obj else "",
+            "knowledge_profile": settings_obj.knowledge_profile if settings_obj else None,
+        }
+
     # Clean body and persist it (full text, so drafts and the reader see it).
     cleaned = clean_body(_body_source(message), max_chars=8000) or clean_body(
         message.snippet or ""
@@ -348,7 +367,8 @@ def triage_message(message: Message, user_id: str, user_profile: dict | None = N
         return _fallback_result(message, user_id)
 
     # --- Prompt 5: verifier promotion for dangerous lane 3/4 ---
-    result = _verifier_promote(message, user_id, provider, prompt_text, prompt_ver, result)
+    if _is_dangerous_low_lane(message, result.category):
+        result = _verifier_promote(message, user_id, provider, prompt_text, prompt_ver, result)
 
     return _apply_ai_result(message, result, user_id)
 
