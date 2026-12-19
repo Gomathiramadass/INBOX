@@ -5,8 +5,10 @@ same consent so approved replies and new messages can leave through Gmail.
 """
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 from authlib.integrations.requests_client import OAuth2Session
-from flask import current_app
+from flask import current_app, has_request_context, request
 
 GOOGLE_AUTH_URI = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
@@ -23,11 +25,62 @@ def _requested_scope() -> str:
 
 
 
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+
+
+def _is_local_host(host: str | None) -> bool:
+    return (host or "").strip().strip("[]").lower() in _LOCAL_HOSTS
+
+
+def _external_request_base() -> str | None:
+    """Return the public https origin of the current deployed request, if any."""
+    if not has_request_context():
+        return None
+    host = (request.host or "").strip()
+    if not host or _is_local_host(host.rsplit(":", 1)[0] if ":" in host and not host.endswith("]") else host):
+        return None
+    proto = (request.headers.get("X-Forwarded-Proto") or request.scheme or "https")
+    proto = proto.split(",")[0].strip().lower()
+    if proto not in ("http", "https"):
+        proto = "https"
+    return f"{proto}://{host}"
+
+
+def resolve_redirect_uri() -> str:
+    """Pick the OAuth callback URL that matches where the app is running.
+
+    A stale localhost callback in a deployed service's saved configuration
+    would send Google back to the user's own machine. When the request arrives
+    on a public host and the configured value is empty or localhost, derive the
+    callback from the public origin instead.
+    """
+    configured = (current_app.config.get("GOOGLE_REDIRECT_URI") or "").strip()
+    external = _external_request_base()
+    if external and (not configured or _is_local_host(urlparse(configured).hostname)):
+        return f"{external}/api/v1/accounts/callback/google"
+    if configured:
+        return configured
+    if has_request_context():
+        return f"{request.url_root.rstrip('/')}/api/v1/accounts/callback/google"
+    return ""
+
+
+def resolve_frontend_origin() -> str:
+    """Return where the browser should land after OAuth (public host aware)."""
+    configured = (current_app.config.get("FRONTEND_ORIGIN") or "").strip()
+    external = _external_request_base()
+    if external and (not configured or _is_local_host(urlparse(configured).hostname)):
+        return external
+    if configured:
+        return configured
+    return external or "/"
+
+
 def _client_config() -> tuple[str, str, str]:
     return (
         current_app.config.get("GOOGLE_CLIENT_ID", ""),
         current_app.config.get("GOOGLE_CLIENT_SECRET", ""),
-        current_app.config.get("GOOGLE_REDIRECT_URI", ""),
+        resolve_redirect_uri(),
     )
 
 

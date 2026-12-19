@@ -47,7 +47,7 @@ from ..schemas.accounts import (
 )
 from ..services.audit import log_action
 from app.services.encryption import decrypt_token, encrypt_token
-from app.services.oauth import authorization_url, exchange_code, gmail_profile, revoke
+from app.services.oauth import authorization_url, exchange_code, gmail_profile, resolve_frontend_origin, revoke
 from app.jobs.sync import SYNC_JOBS, schedule_sync
 from .auth import session_hint_max_age
 
@@ -94,10 +94,10 @@ def callback_google():
     state = request.args.get("state")
     code = request.args.get("code")
     error = request.args.get("error")
-    frontend = current_app.config.get("FRONTEND_ORIGIN", "/")
+    frontend = resolve_frontend_origin().rstrip("/")
     if error:
         log_action("unknown", "oauth_cancelled", f"google: {error}")
-        return redirect(f"{frontend}?google_error={error}")
+        return redirect(f"{frontend}/?google_error={error}")
     # Identify the user from the OAuth state token (the JWT cookie is often
     # not sent by browsers on the cross-site redirect back from Google).
     # A stored value of None means this is a sign-in flow: the user is not
@@ -108,7 +108,7 @@ def callback_google():
         is_signin_flow = (user_id is None)
     else:
         log_action("unknown", "oauth_state_mismatch", f"google: state={state}")
-        return redirect(f"{frontend}?google_error=state_expired")
+        return redirect(f"{frontend}/?google_error=state_expired")
     if not code:
         return _err("invalid_request", "Missing authorization code.", 400)
 
@@ -205,7 +205,7 @@ def callback_google():
     # the cross-site redirect back from Google (browsers often drop the JWT
     # cookie on that navigation).
     access_token = create_access_token(identity=str(user_id))
-    resp = make_response(redirect(f"{frontend}?google_connected=1"))
+    resp = make_response(redirect(f"{frontend}/?google_connected=1"))
     set_access_cookies(resp, access_token)
     resp.set_cookie("ip_session", "1", httponly=False, samesite="Lax", path="/", max_age=session_hint_max_age())
     return resp

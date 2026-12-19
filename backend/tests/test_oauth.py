@@ -163,6 +163,36 @@ def test_connect_google_returns_consent_url(app, client, monkeypatch):
     assert query["state"] == [data["state"]]
 
 
+def test_oauth_uses_public_host_when_config_points_at_localhost(app, client):
+    """Deployed OAuth must not send Google back to a developer's localhost."""
+    app.config.update(
+        {
+            "GOOGLE_CLIENT_ID": "client-id",
+            "GOOGLE_CLIENT_SECRET": "secret",
+            "GOOGLE_REDIRECT_URI": "http://localhost:5000/api/v1/accounts/callback/google",
+            "FRONTEND_ORIGIN": "http://localhost:5000",
+        }
+    )
+    resp = client.get(
+        "/api/v1/auth/oauth/google",
+        base_url="https://inbox-9njq.onrender.com",
+    )
+    assert resp.status_code == 200, resp.get_json()
+    query = parse_qs(urlparse(resp.get_json()["auth_url"]).query)
+    assert query["redirect_uri"] == [
+        "https://inbox-9njq.onrender.com/api/v1/accounts/callback/google"
+    ]
+
+    callback = client.get(
+        "/api/v1/accounts/callback/google?state=wrong-state&code=abc",
+        base_url="https://inbox-9njq.onrender.com",
+    )
+    assert callback.status_code == 302
+    assert callback.headers["Location"].startswith(
+        "https://inbox-9njq.onrender.com/?google_error=state_expired"
+    )
+
+
 def test_callback_state_mismatch_is_rejected(app, client):
     _register(client, ALICE)
     headers = _login(client, ALICE)
