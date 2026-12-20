@@ -13,7 +13,7 @@ from app.extensions import db
 from app.models import Draft, Message
 from app.services.ai import get_provider
 from app.services.ai_schemas import DraftResult
-from app.services.body_cleaner import clean_body
+from app.services.body_cleaner import clean_body, unique_strings
 from app.services.draft_guard import guard_draft
 from app.services.prompts import load_prompt, prompt_version
 from app.services.audit import log_action
@@ -110,6 +110,7 @@ def generate_draft(app, draft_id: str, style: str = "default") -> None:
         thread = message.thread if message else None
         user = draft.user
         full_body = _full_body(message)
+        clean_asks = unique_strings((message.asks or []) if message else [], limit=5, max_len=200)
 
         thread_ctx = {
             "subject": thread.subject if thread else "",
@@ -117,7 +118,7 @@ def generate_draft(app, draft_id: str, style: str = "default") -> None:
             "from_email": message.from_email if message else "",
             "snippet": message.snippet if message else "",
             "body": full_body,
-            "asks": (message.asks or []) if message else [],
+            "asks": clean_asks,
             "deadline": message.deadline if message else None,
             "category": message.category if message else None,
             "summary": (message.summary or "") if message else "",
@@ -134,7 +135,7 @@ def generate_draft(app, draft_id: str, style: str = "default") -> None:
 
         context = {
             "user_name": user.name if user else "",
-            "asks": (message.asks or []) if message else [],
+            "asks": clean_asks,
             "deadline": message.deadline if message else None,
             "summary": (message.summary or "") if message else "",
             "body": full_body,
@@ -156,7 +157,7 @@ def generate_draft(app, draft_id: str, style: str = "default") -> None:
                 "from_email": message.from_email if message else "",
                 "snippet": message.snippet if message else "",
                 "body": full_body,
-                "asks": (message.asks or []) if message else [],
+                "asks": clean_asks,
                 "deadline": message.deadline if message else None,
             },
             "user_profile": user_profile,

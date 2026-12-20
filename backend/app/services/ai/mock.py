@@ -4,6 +4,27 @@ from __future__ import annotations
 import re
 from typing import Any
 from .base import AIProvider
+from ..body_cleaner import (
+    extract_asks_from_text,
+    normalize_text_key,
+    unescape_html,
+)
+
+_WS_RE = re.compile(r"\s+")
+_REPLY_BOILERPLATE_RE = re.compile(
+    r"(?i)\b(?:i['’]?ll review\b|i['’]?ve read\b|"
+    r"thanks for your (?:message|email)|you mentioned)\b"
+)
+_REQUEST_HINTS = (
+    "please",
+    "can you",
+    "could you",
+    "send",
+    "confirm",
+    "sign",
+    "reply",
+    "?",
+)
 
 # Priority order: urgent → newsletter → FYI → low → needs_reply → default(needs_reply low confidence)
 URGENT_KEYWORDS = [
@@ -79,11 +100,8 @@ class MockProvider(AIProvider):
         return self._result(1, 0.0, msg, asks, text)
 
     def _result(self, category: int, confidence: float, msg: dict, asks: list[str], text: str) -> dict:
-        # Extract simple asks from question sentences
-        for sentence in re.split(r"[.!?]", text):
-            s = sentence.strip()
-            if any(w in s for w in ("can you", "could you", "please", "?", "sign", "reply")):
-                asks.append(s[:80])
+        # Extract unique asks from the message, never repeated snippet/body copies.
+        asks = extract_asks_from_text(text, limit=3)
 
         return {
             "category": category,
@@ -97,65 +115,124 @@ class MockProvider(AIProvider):
             "reason": "mock provider fallback",
         }
 
+    @staticmethod
+    def _tidy(value: Any) -> str:
+        return _WS_RE.sub(" ", unescape_html(str(value or ""))).strip()
+
+    @classmethod
+    def _clean_request(cls, raw: Any) -> str:
+        """Reduce an ask/sentence to one clean request, dropping leaked boilerplate."""
+        text = cls._tidy(raw).strip(" .,;:-")
+        if not text:
+            return ""
+        # Old generated replies can leak back via synced drafts, and stored asks
+        # may still contain that boilerplate. Keep only the actual request part.
+        text = _REPLY_BOILERPLATE_RE.split(text, maxsplit=1)[0].strip(" .,;:-")
+        clauses = [
+            c.strip(" .,;:-")
+            for c in re.split(r"\s*:\s*", text)
+            if c.strip(" .,;:-")
+        ]
+        if clauses:
+            text = next(
+                (c for c in clauses if any(h in c.lower() for h in _REQUEST_HINTS)),
+                clauses[0],
+            )
+        # Drop a leaked sender/quote prefix before "regarding ...".
+        if re.search(r"(?i)\bregarding\s+", text) and not text.lower().startswith("regarding "):
+            prefix, rest = re.split(r"(?i)\bregarding\s+", text, maxsplit=1)
+            if not any(h in prefix.lower() for h in _REQUEST_HINTS):
+                text = rest
+        while text.lower().startswith("regarding "):
+            text = text[len("regarding "):].strip()
+        text = re.split(r"(?i),\s*(?:hi|hello|dear)\b", text, maxsplit=1)[0]
+        text = re.split(r"(?i)\b(?:hi|hello|dear)\s+[a-z]+$", text, maxsplit=1)[0]
+        text = text.strip(" .,;:-")
+        low = text.lower()
+        if (
+            len(text) < 3
+            or low.startswith(("hi ", "hello ", "dear ", "thanks", "thank you"))
+            or low in {"please", "please send me", "can you", "could you"}
+        ):
+            return ""
+        return text[:160]
+
+    @classmethod
+    def _requests_for(
+        cls, asks: list | None, full_body: str, limit: int = 2
+    ) -> list[str]:
+        """Return unique, non-repeating request phrases for the draft."""
+        candidates: list[str] = []
+        for raw in asks or []:
+            cleaned = cls._clean_request(raw)
+            if cleaned:
+                candidates.append(cleaned)
+        if not candidates and full_body:
+            for raw in extract_asks_from_text(full_body, limit=3):
+                cleaned = cls._clean_request(raw)
+                if cleaned:
+                    candidates.append(cleaned)
+
+        result: list[str] = []
+        seen: list[str] = []
+        for item in candidates:
+            key = normalize_text_key(item)
+            if not key:
+                continue
+            if any(key == prev for prev in seen):
+                continue
+            # A shorter prefix of an existing request adds nothing.
+            if any(len(key) < len(prev) and prev.startswith(key) for prev in seen):
+                continue
+            # Replace a shorter earlier prefix with the more complete request.
+            replaced = False
+            for i, prev in enumerate(seen):
+                if len(prev) < len(key) and key.startswith(prev):
+                    seen[i] = key
+                    result[i] = item
+                    replaced = True
+                    break
+            if replaced:
+                continue
+            seen.append(key)
+            result.append(item)
+        return result[:limit]
+
     def draft(self, thread: dict, style: str, context: dict) -> dict:
-        """Create a practical draft from the complete mail, not the subject.
+        """Create a short, coherent draft from the complete mail.
 
-        This mock provider is used in local/offline mode and must never reduce a
-        mail to a subject-only generic acknowledgement. It reads subject,
-        sender, full body, asks and deadline, then answers concrete questions.
+        This mock provider is used in local/offline mode and on the free live
+        deployment. It must never dump the incoming message back, repeat the
+        same ask multiple times, or echo generated boilerplate.
         """
-        to = str(thread.get("from_name") or "there").strip()
-        first_name = to.split(" ")[0] if to else "there"
-        subject = str(thread.get("subject") or "").strip()
-        full_body = str(thread.get("body") or context.get("body") or "").strip()
-        user_name = str(context.get("user_name") or "").strip()
+        first_name = (self._tidy(thread.get("from_name")) or "there").split(" ")[0]
+        subject = self._tidy(thread.get("subject"))
+        full_body = self._tidy(thread.get("body") or context.get("body"))
+        user_name = self._tidy(context.get("user_name"))
         asks = context.get("asks") or thread.get("asks") or []
-        deadline = context.get("deadline") or thread.get("deadline")
+        deadline = self._tidy(context.get("deadline") or thread.get("deadline"))
+        requests = self._requests_for(asks, full_body, limit=2)
 
-        # Clean full-body sentences and quotes; keep real requests, not only the
-        # subject. Quoted history is already removed by clean_body upstream.
-        import re
-
-        sent = re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", full_body).strip())
-        useful = []
-        seen = set()
-        low_subject = subject.lower()
-        for s in sent:
-            clean = s.strip()
-            low = clean.lower()
-            if not clean or len(clean) < 3:
-                continue
-            if clean.lower() in seen:
-                continue
-            seen.add(clean.lower())
-            if low_subject and low_subject in low and len(clean) < 80:
-                continue
-            useful.append(clean)
-        useful = useful[:6]
-
-        # Explicit, sentence-level answers to questions/requests found in the
-        # body. If there is no question, acknowledge the actual requested action.
-        answer_lines: list[str] = []
-        for ask in asks[:4]:
-            ask_text = str(ask).strip().strip(".?")
-            if ask_text:
-                answer_lines.append(f"Regarding {ask_text.lower()}: I'll review and confirm this with you.")
-
-        if useful:
-            body_summary = " ".join(useful[:3])
-            if len(body_summary) > 600:
-                body_summary = body_summary[:597].rstrip() + "..."
-            about = f"{(' about ' + '“' + subject + '”') if subject else ''}"
-            main = f"Thanks for your message{about}. I've read through the full details you shared.\n\n"
-            main += "You mentioned: " + body_summary
+        about = f" about “{subject}”" if subject else ""
+        if style == "short":
+            if requests:
+                main = (
+                    "I've noted your request: "
+                    + "; ".join(requests)
+                    + ". I'll follow up with the details."
+                )
+            else:
+                main = f"Thanks for your email{about}."
         else:
-            main = f"Thanks for your email{(' regarding ' + '“' + subject + '”') if subject else ''}."
-
-        if deadline:
-            main += f"\n\nI'll prioritize this and respond by {deadline}."
-
-        if answer_lines:
-            main += "\n\n" + "\n".join(answer_lines)
+            parts = [f"Thanks for your email{about}."]
+            if requests:
+                parts.append("I've noted your request: " + "; ".join(requests) + ".")
+                parts.append("I'll review the details and confirm with you.")
+            else:
+                parts.append("I've read the details you shared.")
+            if deadline:
+                parts.append(f"I'll prioritize this and respond by {deadline}.")
+            main = "\n\n".join(parts)
 
         opening = "Dear " if style == "formal" else "Hi "
         closing = "Kind regards," if style == "formal" else ("" if style == "short" else "Thanks,")
@@ -170,7 +247,7 @@ class MockProvider(AIProvider):
             "draft": draft,
             "placeholders": [],
             "assumptions": [],
-            "answers_all_asks": bool(asks),
+            "answers_all_asks": bool(requests),
             "warnings": [],
         }
 

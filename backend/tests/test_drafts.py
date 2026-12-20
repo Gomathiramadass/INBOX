@@ -252,6 +252,143 @@ def test_mock_draft_reads_full_body_not_only_subject():
     assert result["draft"].rstrip().endswith("Kothaa")
 
 
+def test_mock_triage_deduplicates_repeated_asks():
+    from app.services.ai.mock import MockProvider
+
+    msg = {
+        "subject": "Urgent",
+        "from_name": "Gomathi R",
+        "from_email": "gomathi@example.com",
+        "snippet": "I need the books urgently. Please send me the books. Please send me the books.",
+        "body": "I need the books urgently. Please send me the books. Please send me the books.",
+    }
+    asks = MockProvider().triage(msg)["asks"]
+    assert asks.count("please send me the books") == 1
+    assert len(asks) == len({a.lower() for a in asks})
+
+
+def test_mock_draft_never_repeats_content_or_leaks_html_entities():
+    """Reproduces the sent-draft bug: same 'Regarding ...' content repeated."""
+    from app.services.ai.mock import MockProvider
+
+    polluted = (
+        "Hi Praveen,\n\n"
+        "Thanks for your message about “Re: Urgent”. I've read through the full details you shared.\n\n"
+        "You mentioned: Hi Gomathi, Thanks for your email regarding “Urgent”. "
+        "Regarding please send me the books: I'll review and confirm this with you. Gomathi R\n\n"
+        "Regarding regarding please send me the books: i&#39;ll review and confirm this with you: "
+        "I'll review and confirm this with you.\n"
+        "Regarding regarding please send me the books: i&#39;ll review and confirm this hi gomathi,: "
+        "I'll review and confirm this with you.\n"
+        "Regarding regarding please send me the books: i&#39;ll review and confirm this with you: "
+        "I'll review and confirm this with you.\n"
+        "Regarding regarding please send me the books: i&#39;ll review and confirm this with you: "
+        "I'll review and confirm this with you."
+    )
+    result = MockProvider().draft(
+        {
+            "from_name": "Praveen",
+            "subject": "Re: Urgent",
+            "body": polluted,
+            "asks": [
+                "regarding please send me hi praveen,\n\nthanks for your message about “re: urgent”",
+                "regarding please send me the books: i'll review and confirm this with you",
+                "gomathi r\n\nregarding regarding please send me the books: i&#39;ll review and con",
+                "regarding regarding please send me the books: i&#39;ll review and confirm this h",
+                "regarding regarding please send me the books: i'll review and confirm this with ",
+            ],
+        },
+        "default",
+        {"user_name": "Kothaa"},
+    )
+    body = result["draft"]
+    assert "&#39;" not in body
+    assert "you mentioned" not in body.lower()
+    assert "regarding regarding" not in body.lower()
+    assert "i'll review and confirm this with you" not in body.lower()
+    assert body.lower().count("please send me the books") == 1
+    lines = [line.strip().lower() for line in body.splitlines() if line.strip()]
+    assert len(lines) == len(set(lines))
+    assert body.rstrip().endswith("Kothaa")
+
+
+def test_draft_guard_collapses_repeated_content_and_entities():
+    from app.services.draft_guard import guard_draft
+
+    bad = (
+        "Hi Praveen,\n\n"
+        "Regarding regarding please send me the books: i&#39;ll review and confirm this with you.\n"
+        "Regarding regarding please send me the books: i'll review and confirm this with you.\n"
+        "Regarding regarding please send me the books: i'll review and confirm this with you.\n\n"
+        "Thanks,\nKothaa"
+    )
+    result = guard_draft(bad, "Urgent", "please send me the books", bad)
+    assert "&#39;" not in result["body"]
+    assert "repeated_content" in result["warnings"]
+    lines = [line.strip().lower() for line in result["body"].splitlines() if line.strip()]
+    assert sum("please send me the books" in line for line in lines) == 1
+    assert len(lines) == len(set(lines))
+
+
+def test_clean_body_unescapes_entities_and_inline_quote_header():
+    from app.services.body_cleaner import clean_body
+
+    raw = (
+        "Yes, I can. On Sat, Dec 12, 2026, 6:28 PM Praveen M <p@example.com> wrote:\n"
+        "> quoted\n"
+        "Regarding com&gt; wrote: can you reply &amp; i&#39;ll confirm"
+    )
+    cleaned = clean_body(raw, max_chars=2000)
+    assert "Yes, I can." in cleaned
+    assert "wrote:" not in cleaned
+    assert "quoted" not in cleaned
+    assert clean_body("We&#39;ll send &amp; confirm", max_chars=200) == "We'll send & confirm"
+
+
+def test_create_draft_on_polluted_thread_has_no_repetition(app, client):
+    headers, message_id = _setup_alice(app, client)
+    from app.extensions import db
+    from app.models import Message
+
+    polluted = (
+        "Hi Praveen,\n\n"
+        "Thanks for your message about “Re: Urgent”. I've read through the full details you shared.\n\n"
+        "You mentioned: Hi Gomathi, Thanks for your email regarding “Urgent”. "
+        "Regarding please send me the books: I'll review and confirm this with you. Gomathi R\n\n"
+        "Regarding regarding please send me the books: i&#39;ll review and confirm this with you: "
+        "I'll review and confirm this with you.\n"
+        "Regarding regarding please send me the books: i&#39;ll review and confirm this hi gomathi,: "
+        "I'll review and confirm this with you.\n"
+        "Regarding regarding please send me the books: i'll review and confirm this with you: "
+        "I'll review and confirm this with you.\n\n"
+        "Thanks,\nKothaa"
+    )
+    with app.app_context():
+        msg = db.session.get(Message, message_id)
+        msg.body_text = polluted
+        msg.body_excerpt = polluted[:500]
+        msg.snippet = polluted[:300]
+        msg.asks = [
+            "regarding please send me hi praveen,\n\nthanks for your message about “re: urgent”",
+            "regarding please send me the books: i'll review and confirm this with you",
+            "gomathi r\n\nregarding regarding please send me the books: i&#39;ll review and con",
+            "regarding regarding please send me the books: i&#39;ll review and confirm this h",
+            "regarding regarding please send me the books: i'll review and confirm this with ",
+        ]
+        db.session.commit()
+
+    draft_id = _create_draft(client, headers, message_id)
+    resp = client.get(f"/api/v1/drafts/{draft_id}", headers=headers)
+    assert resp.status_code == 200, resp.get_json()
+    body = resp.get_json()["body"]
+    assert "&#39;" not in body
+    assert "you mentioned" not in body.lower()
+    assert "regarding regarding" not in body.lower()
+    assert body.lower().count("please send me the books") == 1
+    lines = [line.strip().lower() for line in body.splitlines() if line.strip()]
+    assert len(lines) == len(set(lines))
+
+
 def test_fallback_body_signs_with_user_name():
     from types import SimpleNamespace
 

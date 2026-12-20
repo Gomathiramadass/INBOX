@@ -543,6 +543,58 @@ def test_rejected_access_token_refreshes_and_retries(app, client, monkeypatch):
         assert db.session.get(Account, account_id).status == "connected"
 
 
+def test_synced_gmail_sent_copy_stays_out_of_received_lanes(app, client, monkeypatch):
+    """Gmail's SENT label must map to direction='sent' and skip triage."""
+    user_id = _create_user(app, ALICE)
+    account_id = _google_account(app, user_id, ALICE_GMAIL)
+
+    import app.services.sync as sync_mod
+
+    sent_payload = {
+        "id": "g-sent",
+        "labelIds": ["SENT"],
+        "snippet": "Thanks for your email.",
+        "internalDate": "1765000000000",
+        "payload": {
+            "headers": [
+                {"name": "From", "value": "Alice <alice@gmail.com>"},
+                {"name": "Subject", "value": "Re: Urgent"},
+            ],
+            "body": {},
+        },
+    }
+    recv_payload = _fresh_message_payload("g-recv")
+    recv_payload["labelIds"] = ["INBOX"]
+
+    def fake_get(url, *args, **kwargs):
+        if url.endswith("/messages"):
+            return _Resp(200, {"messages": [{"id": "g-sent"}, {"id": "g-recv"}]})
+        if url.endswith("/messages/g-sent"):
+            return _Resp(200, sent_payload)
+        if url.endswith("/messages/g-recv"):
+            return _Resp(200, recv_payload)
+        return _Resp(404, {})
+
+    monkeypatch.setattr(sync_mod.requests, "get", fake_get)
+
+    from app.services.sync import sync_account
+
+    result = sync_account(app, user_id, account_id)
+    assert result["synced"] == 2, result
+
+    with app.app_context():
+        from app.extensions import db
+        from app.models import Message
+
+        sent = db.session.query(Message).filter_by(provider_message_id="g-sent").one()
+        recv = db.session.query(Message).filter_by(provider_message_id="g-recv").one()
+        assert sent.direction == "sent"
+        assert sent.needs_reply is False
+        assert sent.source is None
+        assert recv.direction == "received"
+        assert recv.source is not None
+
+
 def test_second_sync_does_not_refetch_known_messages(app, client, monkeypatch):
     """A 30s sync must not re-download bodies of mail already in the DB."""
     user_id = _create_user(app, ALICE)

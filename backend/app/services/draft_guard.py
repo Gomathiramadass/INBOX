@@ -9,7 +9,10 @@
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 from typing import Any
+
+from app.services.body_cleaner import unescape_html
 
 # Robotic filler phrases the draft must never contain (from the draft prompt).
 BANNED_PHRASES = [
@@ -86,6 +89,63 @@ def is_too_long(body: str, incoming_len: int, max_words: int = 120) -> bool:
     return words > max_words and words > 2 * max(1, incoming_len)
 
 
+def _dedupe_key(text: str) -> str:
+    return re.sub(r"\s+", " ", unescape_html(text or "")).strip().lower().strip(" .,;:!?-")
+
+
+def _near_duplicate(a: str, b: str) -> bool:
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if len(a) >= 12 and len(b) >= 12 and (a in b or b in a):
+        return True
+    if len(a) < 12 or len(b) < 12:
+        return False
+    return SequenceMatcher(None, a, b).ratio() >= 0.9
+
+
+def collapse_repetition(body: str) -> tuple[str, bool]:
+    """Drop repeated lines/sentences (and decode stray HTML entities).
+
+    A provider can repeat the same answer line or echo quoted boilerplate.
+    Deduplication is conservative: only exact/near-duplicate lines or sentences
+    are removed, preserving the greeting, body and sign-off.
+    """
+    original = body or ""
+    text = unescape_html(original)
+    changed = text != original
+    out_lines: list[str] = []
+    seen_keys: list[str] = []
+
+    for raw_line in text.splitlines():
+        if not raw_line.strip():
+            if not out_lines or out_lines[-1] != "":
+                out_lines.append("")
+            continue
+        line = re.sub(r"[ \t]{2,}", " ", raw_line).strip()
+        pieces = re.split(r"(?<=[.!?])\s+", line) if len(line) > 60 else [line]
+        kept: list[str] = []
+        for piece in pieces:
+            key = _dedupe_key(piece)
+            if key and any(_near_duplicate(key, prev) for prev in seen_keys):
+                changed = True
+                continue
+            if key:
+                seen_keys.append(key)
+            kept.append(piece.strip())
+        new_line = " ".join(p for p in kept if p)
+        if not new_line:
+            changed = True
+            continue
+        out_lines.append(new_line)
+
+    result = re.sub(r"\n{3,}", "\n\n", "\n".join(out_lines)).strip()
+    if result != original.strip():
+        changed = True
+    return result, changed
+
+
 def guard_draft(
     draft_body: str,
     incoming_subject: str,
@@ -94,7 +154,10 @@ def guard_draft(
 ) -> dict[str, Any]:
     """Run all guards. Returns a result dict with possibly-modified body and warnings."""
     warnings: list[str] = []
-    body = draft_body or ""
+    # 0. Repeated lines/sentences and HTML entities.
+    body, repeated = collapse_repetition(draft_body or "")
+    if repeated:
+        warnings.append("repeated_content")
 
     # 1. Placeholders (informational only here; send checks separately).
     placeholders = extract_placeholders(body)

@@ -401,6 +401,15 @@ def _store_message(app, account: Account, raw: dict, user_id: str) -> Message | 
     to_value = _header(headers, "To").lower()
     user_in_to = bool(user_email and user_email in to_value)
 
+    # Gmail's messages.list returns both inbox and sent mail. Mark sent copies
+    # as direction="sent" so own replies never pollute received lanes or get
+    # triaged/drafted again. The SENT label is authoritative; the From address
+    # is a fallback for payloads without labels.
+    labels = {str(label).upper() for label in (raw.get("labelIds") or [])}
+    owner_email = (getattr(account, "email", "") or user_email or "").lower()
+    is_sent = "SENT" in labels or bool(owner_email and from_email.lower() == owner_email)
+    direction = "sent" if is_sent else "received"
+
     internal_ms = raw.get("internalDate")
     received_at = None
     if internal_ms:
@@ -459,25 +468,27 @@ def _store_message(app, account: Account, raw: dict, user_id: str) -> Message | 
         thread_message_count=thread_message_count,
         user_replied_before=user_replied_before,
         user_sent_last=user_sent_last,
+        direction=direction,
     )
     db.session.add(message)
     db.session.flush()
 
-    # Triage through rules first, then AI; falls back to mock + logs
-    # when the Gemini budget is exhausted.
-    try:
-        triage_message(message, user_id)
-    except Exception as exc:  # triage must never break a sync
-        log_action(
-            user_id,
-            "triage_error",
-            f"message {message.id}: {type(exc).__name__}",
-        )
+    # Triage received mail only. Sent copies need no category, asks or reply
+    # suggestions and must not feed sender statistics/tasks.
+    if direction == "received":
+        try:
+            triage_message(message, user_id)
+        except Exception as exc:  # triage must never break a sync
+            log_action(
+                user_id,
+                "triage_error",
+                f"message {message.id}: {type(exc).__name__}",
+            )
 
     log_action(
         user_id,
         "message_synced",
-        f"account {account.id}: {from_name} <{from_email}>",
+        f"account {account.id}: {from_name} <{from_email}> direction={direction}",
     )
 
     # Push the new mail to an open workspace immediately (no refresh needed).

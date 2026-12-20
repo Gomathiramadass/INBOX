@@ -13,7 +13,11 @@ from app.extensions import db
 from app.models import Message
 from app.services.ai import get_provider
 from app.services.ai_schemas import TriageResult
-from app.services.body_cleaner import clean_body
+from app.services.body_cleaner import (
+    clean_body,
+    extract_asks_from_text,
+    unique_strings,
+)
 from app.services.learned_rules import get_learned_rule, record_correction
 from app.services.prompts import load_prompt, prompt_version
 from app.services.sender_stats import (
@@ -101,15 +105,10 @@ def _apply_rule_result(message: Message, result: dict, user_id: str) -> dict:
     message.confidence = float(result["confidence"])
     body_text = clean_body(_body_source(message), max_chars=6000)
     message.summary = _summary_from_body(body_text) or (message.snippet or "")[:2000] or None
-    import re
 
     subject = message.thread.subject if message.thread else ""
-    text = f"{subject} {message.snippet or ''} {body_text}".lower()
-    asks: list[str] = []
-    for sentence in re.split(r"[.!?]", text):
-        s = sentence.strip()
-        if any(w in s for w in ("can you", "could you", "please", "?", "sign", "reply")):
-            asks.append(s[:80])
+    text = f"{subject} {message.snippet or ''} {body_text}"
+    asks = extract_asks_from_text(text, limit=5)
     message.asks = [str(a)[:200] for a in asks[:5]] or None
     message.deadline = str(result.get("deadline"))[:64] if result.get("deadline") else None
     message.key_facts = (
@@ -146,7 +145,8 @@ def _apply_ai_result(message: Message, result: TriageResult, user_id: str) -> di
     message.category = result.category
     message.confidence = result.confidence
     message.summary = result.summary[:10000] or None
-    message.asks = [str(a)[:200] for a in (result.asks or [])[:5]] or None
+    clean_asks = unique_strings(result.asks or [], limit=5, max_len=200)
+    message.asks = [str(a)[:200] for a in clean_asks[:5]] or None
     message.deadline = result.deadline[:64] if result.deadline else None
     message.key_facts = (
         ", ".join(str(k)[:80] for k in (result.key_facts or [])[:5]) or None
@@ -169,7 +169,7 @@ def _apply_ai_result(message: Message, result: TriageResult, user_id: str) -> di
         "needs_reply": result.needs_reply,
         "sender_type": result.sender_type,
         "summary": result.summary,
-        "asks": result.asks or [],
+        "asks": clean_asks,
         "deadline": result.deadline,
         "key_facts": result.key_facts or [],
         "reason": result.reason,
