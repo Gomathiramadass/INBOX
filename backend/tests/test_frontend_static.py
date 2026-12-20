@@ -128,6 +128,65 @@ def test_empty_inbox_guides_missing_gmail_connection(html: str) -> None:
     assert "!hasLiveGoogle()?noGmail()" in html
 
 
+def test_onboarding_sync_finishes_and_never_locks_navigation(html: str) -> None:
+    """Sync step must always reach 100%, keep Back clickable, and never loop.
+
+    draw() calls V.onboardP on every render, so a completed poll used to restart
+    itself through loadAccounts()/loadMail() and pin the UI on step 3. The
+    terminal syncDone flag and a single interval stop that cycle.
+    """
+    assert "const finishOnboardSync=(msg,refresh)=>{" in html
+    assert "S.syncDone=1;S.syncPending=0;S.syncJob=null;stopOnboardSync();" in html
+    assert "if(S.v!=='onboard'||S.ob!==2||S.syncDone)return;" in html
+    assert "if(ST.iv)return;" in html
+    # Every failure/timeout path unlocks Continue instead of leaving it disabled.
+    start = html.index("V.onboardP_tick=()=>{")
+    end = html.index("/* palette + shortcuts */", start)
+    tick = html[start:end]
+    assert tick.count("finishOnboardSync(") >= 6
+    assert "S.syncTries>=45" in tick
+    assert "S.syncTries>=5" in tick
+    # Back always decrements and leaves the sync step; it is never disabled.
+    assert "if(k==='back'){S.ob=Math.max(0,S.ob-1);if(S.ob!==2)stopOnboardSync()}" in html
+    # The loading UI is a real animated spinner + progress bar updated in place.
+    assert 'id="sp"' in html and "PIL('lg')" in html
+    assert 'id="sbi"' in html and "sb.style.width=pct+'%'" in html
+    assert "sp.hidden=pct>=100" in html and "b.disabled=pct<100" in html
+
+
+def test_settings_sync_polls_without_redrawing_the_page(html: str) -> None:
+    """Settings sync updates the button/note in place instead of draw() per tick."""
+    assert "function paintSync(id)" in html
+    assert "const isSyncing = st =>" in html
+    handler_start = html.index("if(a==='gsync'){")
+    handler_end = html.index("if(a==='gdisconnect')", handler_start)
+    handler = html[handler_start:handler_end]
+    assert "paintSync(id)" in handler
+    assert "pollJob(" in handler
+    assert "draw()" not in handler
+    assert "setInterval(" not in handler
+    # Expired in-memory jobs stop the poll instead of holding the button 60s.
+    assert 'err.status === 404' in html
+    assert 'The sync job was not found.' in html
+
+
+def test_cookie_banner_never_covers_workspace_controls(html: str) -> None:
+    """On mobile the fixed cookie banner intercepted Continue/Back clicks."""
+    assert "body.inws .cookie-banner{display:none!important}" in html
+
+
+def test_onboarding_does_not_fake_a_send(html: str) -> None:
+    """Finishing setup is a preview, never a fake 'Sent to Maya' success."""
+    onboard_start = html.index("V.onboard=()=>")
+    onboard_end = html.index("V.onboardP=", onboard_start)
+    onboard_source = html[onboard_start:onboard_end]
+    assert "Preview only" in onboard_source
+    assert "data-ob=\"fin\">Finish setup</button>" in onboard_source
+    assert "touch($('#og')" not in html
+    assert "Sent to Maya" not in html
+    assert "Setup complete. Nothing was sent." in html
+
+
 def test_every_view_has_a_renderer(html: str) -> None:
     views = set(re.findall(r'data-v="([a-zA-Z0-9_-]+)"', html))
     views |= set(re.findall(r"\bgo\('([a-zA-Z0-9_-]+)'\)", html))

@@ -363,6 +363,13 @@ h1.wt .ch{animation-play-state:paused}
 .pil.sm{gap:4px;height:.8em}.pil.sm i{width:5px;height:5px;background:currentColor;--c:currentColor}.pil.sm i::after{display:none}
 .ldr{display:flex;align-items:center;gap:12px;color:var(--dim);font:500 .92rem var(--df)}
 .ldb{display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px 0 20px;color:var(--dim);font:500 .9rem var(--df)}
+.syncrow{display:flex;align-items:center;gap:12px;margin:20px 0 12px}
+.syncrow #sy{font-size:16px;color:var(--tx);font-variant-numeric:tabular-nums}
+.syncbar{width:min(420px,100%);height:6px;border-radius:99px;background:var(--raised);overflow:hidden;margin-bottom:10px}
+.syncbar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(110deg,var(--cir),var(--saf),var(--cir)) 0 0/200% 100%;transition:width .45s var(--eo);animation:sbm 1.4s linear infinite}
+@keyframes sbm{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.syncbar i{animation:none!important;transition:none}}
+:root[data-rm="1"] .syncbar i{animation:none!important;transition:none}
 .skr{display:flex;gap:12px;align-items:center;padding:12px 14px;margin-bottom:6px}
 .skb{display:block;height:10px;border-radius:5px;background:linear-gradient(100deg,var(--raised) 30%,color-mix(in oklab,var(--saf) 20%,var(--raised)) 50%,var(--raised) 70%) 100% 0/250% 100%;animation:shm 1.2s linear infinite}
 .snd{position:fixed;inset:0;z-index:270;display:grid;place-items:center;padding:16px;background:rgba(8,8,24,.62);backdrop-filter:blur(8px);animation:sndin .25s var(--eo)}
@@ -407,6 +414,9 @@ body.inws{overflow:hidden;overscroll-behavior:none}
 .cookie-banner .dbt{display:flex;gap:8px}
 .cookie-banner .dbt button{flex:1}
 @media(max-width:767px){.cookie-banner{bottom:70px}}
+/* The workspace uses only essential session cookies; the marketing banner must
+   never cover Continue/Back or Sync controls on small screens. */
+body.inws .cookie-banner{display:none!important}
 
 /* ── Skip link for accessibility ── */
 .skip-link{position:absolute;top:-48px;left:0;background:var(--cir);color:#fff;padding:8px 16px;z-index:1000;text-decoration:none;border-radius:4px;font-weight:600;transition:top .2s}
@@ -987,16 +997,41 @@ async function loadAccounts() {
   } catch (_) {}
 }
 
-async function pollJob(jobId, onTick) {
-  for (let i = 0; i < 60; i++) {
+async function pollJob(jobId, onTick, maxTries = 60) {
+  for (let i = 0; i < maxTries; i++) {
     try {
-      const d = await api("/jobs/" + jobId);
+      const d = await api("/jobs/" + jobId, { silent: true });
       if (onTick) onTick(d.state, d.percent, d.error);
       if (d.state === "completed" || d.state === "failed") return d;
-    } catch (_) {}
+    } catch (err) {
+      // A restarted free-tier server forgets in-memory jobs: stop waiting
+      // instead of locking a button for the full timeout.
+      if (err && (err.status === 404 || err.status === 401 || err.status === 403)) {
+        return { state: "failed", percent: 100, error: err.status === 404 ? "The sync job was not found." : err.message };
+      }
+    }
     await new Promise(r => setTimeout(r, 1000));
   }
   return null;
+}
+
+const isSyncing = st => !!st && (st.state === "running" || st.state === "queued");
+
+/* Update the Settings sync button/progress in place so polling never re-renders
+   the page (and never resets the user's scroll position). */
+function paintSync(id) {
+  const st = (S.syncing && S.syncing[id]) || {};
+  const running = isSyncing(st);
+  const b = document.querySelector('[data-a="gsync"][data-id="' + id + '"]');
+  const n = document.querySelector('[data-sync-note="' + id + '"]');
+  if (b) {
+    b.disabled = running;
+    b.innerHTML = running ? PIL("sm") + " Syncing…" : "Sync now";
+  }
+  if (n) {
+    n.hidden = !running;
+    n.textContent = running ? "Syncing " + (+st.percent || 0) + "%" : "";
+  }
 }
 
 function patchSettings(patch) {
@@ -1512,6 +1547,7 @@ V.settings=()=>{
   const acctCard = a=>{
     const active = a.id===S.activeAcct;
     const syncing = S.syncing[a.id] || {};
+    const busy = isSyncing(syncing);
     const reconnect = a.status === "needs_reconnect";
     const lastSync = a.last_sync ? " · Last sync "+new Date(a.last_sync).toLocaleString([],{hour:"2-digit",minute:"2-digit"}) : "";
     const canSend = a.provider==="google" && (a.scopes||"").includes("gmail.send");
@@ -1523,8 +1559,8 @@ V.settings=()=>{
       : "";
     const syncUi = a.provider==="google"
       ? `<div style="margin-top:8px">
-          ${syncing.state==="running" ? `<div class="mo" style="font-size:12.5px">Syncing ${syncing.percent}%</div>` : ''}
-          <button class="${active?'b2':'b2'}" data-a="gsync" data-id="${a.id}" ${syncing.state==="running"?'disabled':''}>${syncing.state==="running"?PIL('sm')+' Syncing…':'Sync now'}</button>
+          <div class="mo sync-note" data-sync-note="${a.id}" style="font-size:12.5px" ${busy?'':'hidden'}>${busy?`Syncing ${syncing.percent||0}%`:''}</div>
+          <button class="${active?'b2':'b2'}" data-a="gsync" data-id="${a.id}" ${busy?'disabled':''}>${busy?PIL('sm')+' Syncing…':'Sync now'}</button>
           ${reconnect?'<button class="b1" data-a="gconnect" style="margin-left:8px">Reconnect</button>':''}
         </div>`
           : '';
@@ -1710,74 +1746,93 @@ V.settings=function(){
 };
 
 const OBT=['Connect','Choose access','Sync','First draft'];let ST={g:0,o:0,gc:0,mc:0,iv:0};
+const stopOnboardSync=()=>{if(ST.iv){clearInterval(ST.iv);ST.iv=0}};
+const resetOnboard=()=>{S.ob=0;S.sync=0;S.syncStarted=0;S.syncJob=null;S.syncPending=0;S.syncDone=0;S.syncMsg='';S.syncTries=0;S.syncBusy=0;stopOnboardSync()};
+const syncMeter=pct=>{const n=Math.max(0,Math.min(5,Math.round((Number(pct)||0)/20)));return '▰'.repeat(n)+'▱'.repeat(5-n)};
+const paintOnboardSync=()=>{
+  const pct=Math.max(0,Math.min(100,Number(S.sync)||0));
+  const sy=$('#sy'),sc=$('#sc'),b=$('[data-ob=next]'),sp=$('#sp'),sb=$('#sbi');
+  if(sy){sy.textContent=syncMeter(pct)+' '+pct+'%';sy.setAttribute('aria-valuenow',String(pct))}
+  if(sc)sc.textContent=S.syncMsg||'Preparing sync…';
+  if(sp)sp.hidden=pct>=100;
+  if(sb)sb.style.width=pct+'%';
+  if(b&&S.ob===2)b.disabled=pct<100;
+};
+const setOnboardSync=(pct,msg)=>{S.sync=Math.max(0,Math.min(100,Number(pct)||0));if(msg!==undefined)S.syncMsg=msg;paintOnboardSync()};
+const finishOnboardSync=(msg,refresh)=>{
+  S.syncDone=1;S.syncPending=0;S.syncJob=null;stopOnboardSync();setOnboardSync(100,msg);
+  if(refresh)loadAccounts().then(()=>loadMail()).catch(()=>{});
+  else loadAccounts().catch(()=>{});
+};
 V.onboard=()=>{const p='▰'.repeat(S.ob+1)+'▱'.repeat(3-S.ob);let b='';
 if(S.ob===0){const hasGoogle=(S.accs||[]).some(a=>a.is_google&&a.status==='connected');b=`<h2 class="vt">Connect your email</h2><p class="lead" style="margin-top:0">Pick a provider and your calendar. Read-only is one tap.</p>${hasGoogle?'<p class="mo" style="color:var(--jade);margin-top:8px">✓ Gmail connected. You can add another Gmail account below.</p>':''}<div style="display:flex;gap:10px;flex-wrap:wrap;margin:20px 0"><button class="${hasGoogle?'b2':'b1'}" data-ob="g">${hasGoogle?'Add another Gmail account':'Connect Gmail'}</button><button class="b2" data-ob="o">${ST.o?'✓ Outlook connected':'Connect Outlook'}</button></div><div class="tg2" style="margin:0"><button class="chip2" data-ob="gc" aria-pressed="${!!ST.gc}">Google Calendar</button><button class="chip2" data-ob="mc" aria-pressed="${!!ST.mc}">Microsoft Calendar</button></div>`}
 if(S.ob===1)b=`<h2 class="vt">Pick your access level</h2><div class="rg">${[['Read only','Triage and summaries. No drafts.'],['Read and draft','Drafts appear for you to approve.'],['Read, draft, send','Still asks before every send.']].map((o,i)=>`<label class="rd"><input type="radio" name="acc" value="${i}" ${S.acc===i?'checked':''}><span><b>${o[0]}</b><br><span style="color:var(--dim)">${o[1]}</span></span></label>`).join('')}</div><div class="pnl" style="max-width:560px;padding:18px"><h4 class="ttl" style="margin:0 0 8px">What we store</h4><div class="mo" style="line-height:1.9">✓ Labels, summaries, and embeddings<br>✗ Full email bodies beyond processing time<br>✗ Training on your mail</div></div>`;
-if(S.ob===2)b=`<h2 class="vt">Syncing recent mail</h2><div class="mo" id="sy" style="margin:20px 0;font-size:16px">▱▱▱▱▱ 0%</div><div class="mo" id="sc" style="color:var(--dim)">0 messages sorted</div>`;
-if(S.ob===3)b=`<h2 class="vt">Approve your first draft</h2><div class="gt" id="og" data-s="ready" style="max-width:560px"><div class="dh"><b>Draft reply · in your tone</b></div><div class="dx" style="min-height:100px">Hi Maya,\n\nThanks for the nudge. I'll send the signed copy by Thursday.\n\nBest,\n${escp(window.currentUser().name)}</div><div class="dfo"><div class="mo">Sends to: Maya Ortiz</div><div class="dbt"><button class="b1" data-ob="fin">Send ▸</button></div></div></div>`;
+if(S.ob===2)b=`<h2 class="vt">Syncing recent mail</h2><div class="syncrow"><span id="sp" ${S.sync>=100?'hidden':''}>${PIL('lg')}</span><div class="mo" id="sy" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${S.sync||0}">${syncMeter(S.sync)} ${S.sync||0}%</div></div><div class="syncbar" aria-hidden="true"><i id="sbi" style="width:${S.sync||0}%"></i></div><div class="mo" id="sc" style="color:var(--dim)">${escp(S.syncMsg||'Preparing sync…')}</div>`;
+if(S.ob===3)b=`<h2 class="vt">Approve your first draft</h2><p class="mo" style="color:var(--dim)">Preview only — nothing is sent from onboarding.</p><div class="gt" id="og" data-s="ready" style="max-width:560px"><div class="dh"><b>Draft reply · in your tone</b></div><div class="dx" style="min-height:100px">Hi Maya,\n\nThanks for the nudge. I'll send the signed copy by Thursday.\n\nBest,\n${escp(window.currentUser().name)}</div><div class="dfo"><div class="mo">Preview · no email will be sent</div><div class="dbt"><button class="b1" data-ob="fin">Finish setup</button></div></div></div>`;
 return `<p class="mo" style="color:var(--cir)">${p}  Step ${S.ob+1} of 4: ${OBT[S.ob]}</p>${b}<div style="display:flex;gap:8px;margin-top:26px">${S.ob>0?'<button class="b2" data-ob="back">Back</button>':''}${S.ob<3?`<button class="${S.ob===3?'b2':'b2'}" data-ob="next" ${S.ob===2&&S.sync<100?'disabled':''}>Continue</button>`:''}</div>`};
 V.onboardP=()=>{
-  if(!ST.iv){ST.iv=setInterval(()=>{V.onboardP_tick();},800);}
+  if(S.v!=='onboard'||S.ob!==2||S.syncDone)return;
+  if(!$('#sy')||!$('#sc'))return;
+  if(ST.iv)return;
+  ST.iv=setInterval(()=>V.onboardP_tick(),800);
   V.onboardP_tick();
 };
 V.onboardP_tick=()=>{
-  if(S.v!=='onboard'){clearInterval(ST.iv);ST.iv=0;return}
-  if(S.ob===2){
-    // Trigger real sync on first entry
-    if(!S.syncStarted && S.accs && S.accs.length){
-      const g = S.accs.find(a=>a.is_google && a.status==='connected');
-      if(g){
-        S.syncStarted=1;
-        api('/accounts/'+g.id+'/sync',{method:'POST'}).then(r=>{
-          if(r&&r.job_id)S.syncJob=r.job_id;
-        }).catch(()=>{S.syncJob='failed';});
-      } else {
-        S.syncJob='none';
-      }
+  if(S.v!=='onboard'||S.ob!==2||S.syncDone){stopOnboardSync();return}
+  // A tick can arrive between a state change and its draw; never crash on a
+  // missing progress node.
+  if(!$('#sy')||!$('#sc'))return;
+  if(!S.syncStarted){
+    if(!(S.accs||[]).length){
+      S.syncTries=(S.syncTries||0)+1;
+      if(S.syncTries>=12)finishOnboardSync('Could not load connected accounts. You can continue and retry from Settings.',false);
+      else setOnboardSync(0,'Loading connected accounts…');
+      return;
     }
-    // Poll the real sync job for progress
-    if(S.syncJob && S.syncJob!=='none'){
-      api('/jobs/'+S.syncJob).then(r=>{
-        if(r&&r.state==='completed'){
-          clearInterval(ST.iv);ST.iv=0;
-          S.sync=100;
-          const acct=S.accs.find(a=>a.is_google);
-          const n=acct?acct.message_count:0;
-          const urg=CN[0]||0;
-          $('#sy').textContent='▰▰▰▰▰ 100%';
-          $('#sc').textContent=n+' messages synced · '+urg+' urgent';
-          const b=$('[data-ob=next]');b&&(b.disabled=false);
-          if (r.synced > 0) toast(r.synced + ' new Gmail message' + (r.synced === 1 ? '' : 's') + ' synced.', 0, 3500);
-          loadAccounts();loadMail();
-        } else if(r&&r.state==='failed'){
-          clearInterval(ST.iv);ST.iv=0;
-          S.sync=100;
-          $('#sy').textContent='▰▰▰▰▰ 100%';
-          $('#sc').textContent='Sync finished';
-          const b=$('[data-ob=next]');b&&(b.disabled=false);
-          loadMail();
-        } else {
-          const pct=r?r.percent:0;
-          S.sync=pct;
-          const n=Math.round(pct/20);
-          $('#sy').textContent='▰'.repeat(n)+'▱'.repeat(5-n)+' '+pct+'%';
-          $('#sc').textContent='Syncing '+pct+'%...';
-        }
-      }).catch(()=>{
-        clearInterval(ST.iv);ST.iv=0;
-        S.sync=100;
-        const b=$('[data-ob=next]');b&&(b.disabled=false);
-      });
-    } else if(S.syncJob==='none'){
-      clearInterval(ST.iv);ST.iv=0;
-      S.sync=100;
-      $('#sy').textContent='▰▰▰▰▰ 100%';
-      $('#sc').textContent='No Gmail account connected';
-      const b=$('[data-ob=next]');b&&(b.disabled=false);
+    const g=(S.accs||[]).find(a=>a.is_google);
+    if(!g||g.status!=='connected'){
+      S.syncStarted=1;
+      finishOnboardSync(g&&g.status==='needs_reconnect'?'Gmail needs reconnecting. Reconnect from Settings, then sync again.':'No connected Gmail account. Connect Gmail to sync mail.',false);
+      return;
     }
-  } else {
-    clearInterval(ST.iv);ST.iv=0;
+    S.syncStarted=1;S.syncPending=1;S.syncJob=null;S.syncTries=0;
+    setOnboardSync(5,'Starting sync…');
+    api('/accounts/'+g.id+'/sync',{method:'POST',silent:true}).then(r=>{
+      S.syncPending=0;
+      if(!S.syncStarted||S.syncDone)return;
+      if(r&&r.job_id){
+        S.syncJob=r.job_id;
+        if(S.v==='onboard'&&S.ob===2)setOnboardSync(10,'Syncing your inbox…');
+      }else finishOnboardSync('Sync could not start. You can continue and retry from Settings.',false);
+    }).catch(e=>{
+      S.syncPending=0;
+      if(!S.syncStarted||S.syncDone)return;
+      finishOnboardSync((e&&e.message?e.message+'. ':'')+'You can continue and retry from Settings.',false);
+    });
+    return;
   }
+  if(S.syncPending||!S.syncJob)return;
+  if(S.syncBusy)return;
+  const job=S.syncJob;
+  S.syncBusy=1;S.syncTries=(S.syncTries||0)+1;
+  api('/jobs/'+job,{silent:true}).then(r=>{
+    if(!S.syncStarted||S.syncDone||S.syncJob!==job)return;
+    if(!r)throw new Error('No sync status returned.');
+    if(r.state==='completed'){
+      const n=+r.synced||0;
+      finishOnboardSync('Sync complete'+(n?' · '+n+' new message'+(n===1?'':'s'):'')+'.',true);
+    }else if(r.state==='failed'){
+      finishOnboardSync("Sync couldn't finish"+(r.error?' ('+r.error+')':'')+'. You can continue and retry from Settings.',false);
+    }else{
+      const pct=Math.max(0,Math.min(99,+r.percent||0));
+      setOnboardSync(Math.max(pct,S.sync||0),r.state==='queued'?'Sync queued…':'Syncing your inbox… '+pct+'%');
+      if(S.syncTries>=45)finishOnboardSync('Sync is taking longer than expected. You can continue; mail keeps syncing in the background.',false);
+    }
+  }).catch(()=>{
+    if(!S.syncStarted||S.syncDone||S.syncJob!==job)return;
+    if(S.syncTries>=5)finishOnboardSync('Could not check sync progress. You can continue; mail keeps syncing in the background.',false);
+    else setOnboardSync(S.sync||1,'Waiting for sync…');
+  }).finally(()=>{S.syncBusy=0});
 };
 /* palette + shortcuts */
 const go=v=>{S.v=v;draw();mclose();viewLoad(v);if(!document.body.classList.contains('inws'))$('#app').scrollIntoView({behavior:RM()?'auto':'smooth'})};
@@ -1789,7 +1844,7 @@ const th=t=>{const n=t||((R.dataset.theme||'dark')==='dark'?'light':'dark');R.da
 /* events */
 document.addEventListener('click',e=>{const t=e.target,q=s=>t.closest(s);let x;
 if(x=q('[data-go]')){e.preventDefault();if(!signedIn()){try{authRequired()}catch(e){toast("Could not open the sign-in window. Please refresh the page and try again.",0,4000)}return}if(x.dataset.go==='onboard'){const wantConnect=/connect/i.test(x.textContent||'');if(wantConnect){if(typeof window.mount==='function')window.mount('onboard');return}if(window.openWorkspace){window.openWorkspace();return}}S.v=x.dataset.go;S.ob=0;draw()}
-if(x=q('[data-lane]')){S.v='inbox';S.f=+x.dataset.lane;draw()}else if(x=q('[data-v]')){S.v=x.dataset.v;if(S.v==='onboard'){S.ob=0;S.syncStarted=0;S.syncJob=null;S.sync=0;}draw();viewLoad(S.v)}
+if(x=q('[data-lane]')){S.v='inbox';S.f=+x.dataset.lane;draw()}else if(x=q('[data-v]')){S.v=x.dataset.v;if(S.v==='onboard')resetOnboard();draw();viewLoad(S.v)}
 else if(x=q('[data-rc]')){e.stopPropagation();const i=+x.dataset.rc;reclass(i,(E[i].c+1)%5)}
 else if(x=q('[data-si]')){e.stopPropagation();S.sentSel=+x.dataset.si;draw()}
 else if(x=q('[data-q]')){e.stopPropagation();const i=+x.dataset.i,k=x.dataset.q;S.sel=i;if(k==='r'){draw();draft(E[i])}if(k==='h'){snz()}if(k==='t')mkTask(E[i])}
@@ -1806,9 +1861,9 @@ if(x=q('[data-ob]')){const k=x.dataset.ob;
 if(k==='g'){api('/accounts/connect/google').then(d=>{if(!d||!d.auth_url)throw new Error('Google did not return a connection URL.');location.href=d.auth_url}).catch(e=>toast(e.message||'Could not start Google connection.'));return}
 if(k==='o'){toast('Outlook is not supported yet. Connect Gmail for now.',0,3200)}
 if(k==='gc')ST.gc=!ST.gc;if(k==='mc')ST.mc=!ST.mc;
-if(k==='next'){S.ob++;if(S.ob===2){patchSettings({access_level:['read_only','read_draft','read_draft_send'][S.acc]});V.onboardP()}}
-if(k==='back')S.ob--;
-if(k==='fin'){touch($('#og'),()=>{act('Approved first draft');toast('Sent to Maya. Undo (8s)',()=>{});S.v='inbox';loadMail();draw()});return}
+if(k==='next'){S.ob++;if(S.ob===2){patchSettings({access_level:['read_only','read_draft','read_draft_send'][S.acc]});draw();V.onboardP();return}}
+if(k==='back'){S.ob=Math.max(0,S.ob-1);if(S.ob!==2)stopOnboardSync()}
+if(k==='fin'){act('Finished onboarding');resetOnboard();S.v='inbox';S.f=-1;loadMail();draw();toast('Setup complete. Nothing was sent.',0,3200);return}
 draw()}
 
 if(x=q('[data-w]')){e.preventDefault();if(x.dataset.w==='out'){logoutFlow();return}if(x.dataset.w==='home'){S.v='inbox';S.f=-1;draw()}}
@@ -1828,7 +1883,7 @@ if(a==='confirmSlot'){const id=SLOT_IDS[S.slot];const who=(S.schedTarget||(e0&&e
 if(a==='opts'){const id=SLOT_IDS[S.slot];const who=(S.schedTarget||(e0&&e0.f)||'Dev').split(' ')[0];if(!DEMO&&id){act('Sent meeting options');api('/slots/'+id+'/send-options',{method:'POST'}).then(()=>toast('Options sent to '+escp(who)+'. Nothing is added until they accept.',0,4000)).catch(e=>toast(e.message))}else{act('Sent meeting options to '+who);toast('Options sent to '+escp(who)+'. Nothing is added until they accept.',0,4000)}}
 if(a==='gconnect'){api('/accounts/connect/google').then(d=>{location.href=d.auth_url}).catch(e=>toast(e.message||'Could not start Google connection.'))}
 if(a==='gactivate'){const id=x.dataset.id;api('/accounts/'+id+'/activate',{method:'POST'}).then(()=>{S.activeAcct=id;DIG=null;S.accData=null;act('Account switched');bootData();draw();toast('Account switched.',0,2500)}).catch(e=>toast(e.message||'Could not switch account.'))}
-if(a==='gsync'){const id=x.dataset.id;S.syncing[id]={state:'running',percent:0};draw();api('/accounts/'+id+'/sync',{method:'POST'}).then(d=>{const jid=d.job_id;const t=setInterval(()=>{api('/jobs/'+jid).then(r=>{if(r.state==='completed'){clearInterval(t);S.syncing[id]={state:'idle',percent:0};loadAccounts();loadMail();draw();toast('Sync done.',0,2500)}else if(r.state==='failed'){clearInterval(t);S.syncing[id]={state:'idle',percent:0};draw();toast(r.error||'Sync failed.',0,3500)}else{S.syncing[id]={state:r.state,percent:r.percent};draw()}}).catch(e=>{clearInterval(t);S.syncing[id]={state:'idle',percent:0};draw();toast(e.message||'Sync failed.',0,3500)})},1000)}).catch(e=>{S.syncing[id]={state:'idle',percent:0};draw();toast(e.message||'Sync failed.',0,3500)})}
+if(a==='gsync'){const id=x.dataset.id;if(isSyncing(S.syncing[id]))return;S.syncing[id]={state:'running',percent:0};paintSync(id);api('/accounts/'+id+'/sync',{method:'POST',silent:true}).then(d=>{if(!d||!d.job_id)throw new Error('Sync did not start.');return pollJob(d.job_id,(state,percent)=>{S.syncing[id]={state:(state==='completed'||state==='failed')?state:'running',percent:+percent||0};paintSync(id)})}).then(res=>{S.syncing[id]={state:'idle',percent:0};paintSync(id);if(!res){toast('Sync is still running in the background.',0,3500);return}if(res.state==='failed'){toast('Sync failed'+(res.error?': '+res.error:'')+'.',0,3500);return}return loadAccounts().then(()=>loadMail()).then(()=>toast('Sync done.',0,2500))}).catch(e=>{S.syncing[id]={state:'idle',percent:0};paintSync(id);toast((e&&e.message)||'Sync failed.',0,3500)})}
 if(a==='gdisconnect'){const id=x.dataset.id;if(!confirm('Disconnect this account and remove its mail?'))return;api('/accounts/'+id,{method:'DELETE'}).then(()=>{loadAccounts();loadMail();draw();toast('Account removed.',0,2500)}).catch(e=>toast(e.message||'Could not remove account.'))}
 if(a==='savename'){const nm=$('#uname').value.trim();if(!nm){toast('Enter your name.');$('#uname').focus();return}api('/settings',{method:'PATCH',body:{name:nm}}).then(d=>{const u=ME&&(ME.user||ME);if(u)u.name=(d&&d.user_name)||nm;toast('Name saved. New drafts will use it.');draw()}).catch(e=>toast(e.message||'Could not save your name.'))}
 if(a==='edprof'){let pp={};try{pp=(ME&&ME.settings&&ME.settings.knowledge_profile?JSON.parse(ME.settings.knowledge_profile):{})}catch(_){pp={}}$('#pf_role').value=pp.role||'';$('#pf_sig').value=pp.signature||'';$('#pf_tone').value=pp.default_tone||'friendly';$('#pf_vip').value=(pp.vip_senders||[]).join(', ');$('#pf_nu').value=(pp.never_urgent||[]).join(', ');$('#prof').style.display='block'}
@@ -2115,7 +2170,7 @@ async function mount(initialView) {
   // one optional boot request is temporarily unavailable.
   S.v = initialView || 'inbox';
   S.f = -1;
-  if (S.v === 'onboard') { S.ob = 0; S.syncStarted = 0; S.syncJob = null; S.sync = 0; }
+  if (S.v === 'onboard') resetOnboard();
   draw();
   if (initialView && initialView !== 'inbox') viewLoad(initialView);
 
